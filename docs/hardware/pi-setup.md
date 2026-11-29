@@ -4,7 +4,8 @@ No keyboard or monitor needed: everything goes over SSH or a web browser.
 Covers issue #15.
 
 **Verified 2026-11-19** on a Pi 5 Model B Rev 1.1 running Raspberry Pi OS Lite
-64-bit (Debian 13 "trixie"), booting from an SD card. The first run passed
+64-bit (Debian 13 "trixie"), booting from an SD card (moved to NVMe on
+2026-11-28, see below). The first run passed
 every health check, and a second run changed nothing.
 
 **Power:** use a 5 V / 5 A USB-C supply (the official 27 W one). On a 3 A
@@ -148,16 +149,67 @@ sudo tailscale up --ssh --accept-dns=false --hostname bigair-ha   # opens a logi
 MagicDNS is off on purpose (Decision #30): Docker's DNS and offline running
 must not depend on tailscaled.
 
-## Moving from SD card to SSD (before the van install)
+## Moving from SD card to SSD
 
-InfluxDB writes constantly and SD cards wear out (CLAUDE.md Decisions #6 and
-#25). When the NVMe HAT and SSD arrive:
+InfluxDB writes constantly and SD cards wear out (CLAUDE.md Decisions #6,
+#25 and #51). **Done 2026-11-28:** the Pi now boots from a Micron 2550
+256 GB NVMe on a PCIe HAT, and the SD card is removed. The steps below are
+the ones that worked. The whole copy took about 6 minutes for 17 GB, and the
+fuel state survived (bigair logged `fuel state restored`).
 
-1. `cd ~/BigAirHomeAssistant && sudo docker compose -f deploy/docker-compose.yml down`
-2. Either clone the SD card to the SSD (e.g. `rpi-clone`), **or** re-image
-   the SSD with Imager, re-run the bootstrap, and copy across `deploy/.env`,
-   `homeassistant/` (including `.storage/`) and `deploy/volumes/`.
-3. Set the boot order to NVMe first (`sudo raspi-config` → Advanced → Boot Order).
+Check first that the drive is seen and empty: `lsblk` should show
+`nvme0n1` with no partitions. The Pi 5's default boot order (`BOOT_ORDER=0xf416`,
+read right to left: NVMe, then SD, then USB) already tries NVMe first, so no
+EEPROM setting changes. A blank NVMe just falls through to the SD card.
+
+Run on the Pi, with the van parked (fuel isn't counted while bigair is down):
+
+```bash
+cd ~/BigAirHomeAssistant
+sudo docker compose -f deploy/docker-compose.yml down     # down, not stop (see below)
+sudo systemctl stop docker.socket docker containerd syncthing@$USER
+
+# Same layout as the SD card: 512 MB FAT boot partition, ext4 root for the rest.
+ID=0x$(openssl rand -hex 4)
+sudo sfdisk /dev/nvme0n1 <<EOF
+label: dos
+label-id: $ID
+unit: sectors
+start=16384, size=1048576, type=c
+start=1064960, type=83
+EOF
+sudo mkfs.vfat -F 32 -n bootfs /dev/nvme0n1p1
+sudo mkfs.ext4 -q -L rootfs /dev/nvme0n1p2
+
+# Copy the running system, then point the copy at its own partitions.
+sudo mkdir -p /mnt/nvroot
+sudo mount /dev/nvme0n1p2 /mnt/nvroot
+sudo mkdir -p /mnt/nvroot/boot/firmware
+sudo mount /dev/nvme0n1p1 /mnt/nvroot/boot/firmware
+sudo rsync -aHAXx --numeric-ids / /mnt/nvroot/
+sudo rsync -rtx /boot/firmware/ /mnt/nvroot/boot/firmware/
+OLD=$(findmnt -n -o PARTUUID / | cut -d- -f1)
+sudo sed -i "s/PARTUUID=$OLD-/PARTUUID=${ID#0x}-/" \
+  /mnt/nvroot/etc/fstab /mnt/nvroot/boot/firmware/cmdline.txt
+sudo umount /mnt/nvroot/boot/firmware /mnt/nvroot
+
+sudo rpi-eeprom-update -a     # newer bootloader, applied at the reboot
+sudo reboot
+```
+
+After the reboot, `findmnt /` must show `/dev/nvme0n1p2`. Then run
+`./deploy/bootstrap.sh`, which brings the stack back up and runs the health
+checks. Once that passes, power off and remove the SD card. Recovery from a
+dead SSD is a re-image plus a restore from the Mac's backups (`docs/backup.md`).
+
+**Use `down`, not `stop`.** Every service has `restart: unless-stopped`, and
+a container stopped by hand stays stopped across the reboot. On 2026-11-28
+`stop` left the whole stack down after the reboot until it was started by
+hand. `down` removes the containers, and the bootstrap recreates them.
+
+**PCIe stays at Gen 2** (5 GT/s, the Pi 5 default). Gen 3
+(`dtparam=pciex1_gen=3`) is out of spec. Gen 2 is still about 400 MB/s, far
+more than InfluxDB at 1 Hz needs.
 
 ## Troubleshooting
 

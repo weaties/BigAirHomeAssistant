@@ -56,7 +56,7 @@ preflight() {
   local root_dev
   root_dev="$(findmnt -n -o SOURCE /)"
   if [[ "$root_dev" == /dev/mmcblk* ]]; then
-    warn "booting from SD card ($root_dev) — fine for bring-up; move to SSD before the van install (CLAUDE.md Decision #25)"
+    warn "booting from SD card ($root_dev); the van Pi boots from NVMe (docs/hardware/pi-setup.md, CLAUDE.md Decision #51)"
   fi
 }
 

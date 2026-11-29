@@ -639,3 +639,12 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     (Dan: "Not a Walmart"). Distance never scores (#40). Layover days are Dan's per
     stop (default 0, one night). The arrival date follows from them; an arrive-by
     date only warns.
+51. **2026-11-28 — The Pi boots from NVMe; the SD card is gone** (Dan's choice;
+    ends #25's SD bring-up phase). A Micron 2550 256 GB NVMe on a PCIe HAT holds the
+    whole system, not only InfluxDB, so no part of the stack writes to flash that wears
+    out quickly. It was a live `rsync` copy of the SD card with the stack down
+    (`docs/hardware/pi-setup.md`). The default boot order already tries NVMe first.
+    PCIe stays at Gen 2, because Gen 3 is out of spec and buys nothing at our write
+    rate. The SD card isn't kept as a boot fallback: a copy that silently goes stale
+    would boot with an old fuel state, which is worse than not booting. Recovery is a
+    re-image plus the Mac's restic backups (#46).
