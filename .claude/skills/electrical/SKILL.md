@@ -5,13 +5,13 @@ description: House electrical telemetry — Victron integration (BMV-712 Smart, 
 
 # Electrical
 
-## Device inventory (confirmed 2026-11-26, #109)
+## Device inventory (confirmed 2026-11-26, VERIFIED late Nov 2026, #109)
 
 | Device | Interface | Record | Status |
 |---|---|---|---|
-| **BMV-712 Smart** battery monitor (model id 0xA383) | BLE Instant Readout, built in | 0x02 battery monitor | RESPONDS |
-| **SmartSolar MPPT 100/30** | BLE Instant Readout | 0x01 solar charger | RESPONDS |
-| **Orion-Tr Smart 12/12-30 Isolated** DC-DC | BLE Instant Readout | 0x04 DC/DC converter | RESPONDS |
+| **BMV-712 Smart** battery monitor (model id 0xA383) | BLE Instant Readout, built in | 0x02 battery monitor | VERIFIED |
+| **SmartSolar MPPT 100/30** | BLE Instant Readout | 0x01 solar charger | VERIFIED |
+| **Orion-Tr Smart 12/12-30 Isolated** DC-DC | BLE Instant Readout | 0x04 DC/DC converter | VERIFIED |
 | Shore charger | ? | — | not seen in BLE scans |
 
 It's a BMV-712, not a BMV-700: no VE.Direct cable is needed. Evidence and the
