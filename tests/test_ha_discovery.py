@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 
 from bigair.ha_discovery import (
     AVAILABILITY_TOPIC,
+    CLIMATE_LOCATIONS,
+    CLIMATE_STATE_TOPIC,
     ELECTRICAL_STATE_TOPIC,
     FUEL_STATE_TOPIC,
     MANUAL_FILL_TOPIC,
@@ -82,8 +84,8 @@ def test_state_topics_and_templates_point_at_the_payload_keys() -> None:
     for c in _configs().values():
         if "command_topic" in c or c["object_id"] == "last_fill_up":
             continue  # the button has no state; last fill-up has its own topic
-        if c["state_topic"] in (VAN_STATE_TOPIC, ELECTRICAL_STATE_TOPIC):
-            continue  # van: test_ha_van_state.py; electrical: test below
+        if c["state_topic"] in (VAN_STATE_TOPIC, ELECTRICAL_STATE_TOPIC, CLIMATE_STATE_TOPIC):
+            continue  # van: test_ha_van_state.py; electrical, climate: tests below
         assert c["state_topic"] == FUEL_STATE_TOPIC
         key = {
             "fuel_stale": "stale",
@@ -145,3 +147,24 @@ def test_text_states_have_no_unit_or_state_class() -> None:
     c = next(c for c in _configs().values() if c.get("object_id") == "solar_state")
     assert "unit_of_measurement" not in c
     assert "state_class" not in c
+
+
+def test_climate_sensors_read_the_trackers_keys() -> None:
+    """#126: one temperature, humidity and battery sensor per known location."""
+    from bigair.climate import ClimateTracker
+
+    keys = set(json.loads(ClimateTracker(CLIMATE_LOCATIONS).state_payload(0.0)))
+    configs = {
+        str(c["object_id"]): c
+        for c in _configs().values()
+        if c.get("state_topic") == CLIMATE_STATE_TOPIC
+    }
+    assert set(configs) == keys
+    t = configs["cabin_temperature_c"]
+    assert (t["name"], t["device_class"], t["unit_of_measurement"]) == (
+        "Cabin temperature",
+        "temperature",
+        "°C",
+    )
+    assert configs["cabin_humidity_pct"]["device_class"] == "humidity"
+    assert configs["cabin_battery_pct"]["device_class"] == "battery"

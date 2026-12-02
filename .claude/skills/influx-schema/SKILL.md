@@ -63,7 +63,7 @@ InfluxDB 3 migration cheap.
 ## Downsampling (M1)
 
 An Influx task writes 1-min `mean`, `min` and `max` of the numeric fields in
-`engine`, `vehicle`, `fuel`, `electrical`, `load` and `heater` from
+`engine`, `vehicle`, `fuel`, `electrical`, `load`, `climate` and `heater` from
 `van_raw` into `van_history`, with the same measurement and field names plus
 a `_min`/`_max` suffix for extremes. Long-range dashboards (> 30 days) query
 `van_history`.
