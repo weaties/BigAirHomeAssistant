@@ -1,0 +1,20 @@
+# Restore the clock early in boot from fake-hwclock's saved time (#22, Decision #53).
+# Debian's fake-hwclock package ships its own unit masked (→ /dev/null), so only its
+# hourly cron save ran and nothing restored the time: a cold boot started wherever the
+# battery-less Pi 5 RTC said until chrony got a GPS fix or NTP. The restore is our own
+# forward-only script, because Debian's `fake-hwclock load` also moves the clock back.
+[Unit]
+Description=BigAir: restore the clock from fake-hwclock (forward only)
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target time-set.target chrony.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/bigair-clock-restore
+ExecStop=/usr/sbin/fake-hwclock save
+
+[Install]
+WantedBy=sysinit.target

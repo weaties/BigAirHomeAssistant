@@ -661,3 +661,15 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     unknown after 30 min of silence. Readings go to `bigair/climate/state` and to
     `climate` in van_raw, one point per reading. Encryption isn't supported: turning it on
     in the Shelly app makes bigair log a warning instead of decoding.
+53. **2026-12-02 — bigair's own unit restores the clock at boot, forward only** (#22;
+    fixes #44's fake-hwclock step). Debian's `fake-hwclock` package ships its systemd
+    unit masked (`/usr/lib/systemd/system/fake-hwclock.service → /dev/null`), so on the
+    Pi only the hourly cron save ever ran, and a cold boot still started wherever the
+    battery-less RTC said. `deploy/host/bigair-clock-restore.service` runs
+    `bigair-clock-restore.sh` before chrony and `fake-hwclock save` at shutdown. The
+    restore is our own because **`fake-hwclock load` (0.14) sets the saved time even when
+    it's in the past**: its default `FORCE=false` takes the "set anyway" branch. Running
+    it by hand on the live Pi (2026-12-02) stepped the clock back about 15 min, until
+    `chronyc burst` + `makestep` fixed it, and about a minute of readings landed ~15 min
+    early in Influx. Never run `fake-hwclock load` on a running Pi. A cold boot now
+    starts at most an hour behind, until GPS or NTP.
