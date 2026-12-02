@@ -85,7 +85,7 @@ Principles:
 - **bigair is the single InfluxDB writer.** HA's InfluxDB integration is not
   used — its entity-shaped schema would fight ours. One writer, one schema.
 - **Hardware isolation.** Only edge modules (`mqtt_io.py`, `influx_io.py`,
-  `gps_logger.py`'s gpsd client, `google_io.py`, `eia_io.py`, `weather_io.py`, `victron_io.py`,
+  `gps_logger.py`'s gpsd client, `google_io.py`, `eia_io.py`, `weather_io.py`, `victron_io.py` (all BLE),
   `planner_server.py`) touch the network or devices, and only
   `main.py` imports them. Logic modules (`fuel_model.py`, `fill_detect.py`,
   `heater.py`) take and return frozen dataclasses from `signals.py`, so they
@@ -148,9 +148,10 @@ src/bigair/          # all Python; one small module per concern
   claude_tools.py / claude_service.py / claude_io.py  # planner tools + state; SDK edge
   telemetry.py / influxql_io.py  # ask the van: read-only InfluxQL checks; briefing schedule (#94)
   victron_ble.py     #   Victron Instant Readout decoder: AES-CTR + bit layouts (#109)
-  victron_io.py      #   edge: BLE advertisements via bleak / BlueZ D-Bus (#109)
+  victron_io.py      #   edge: BLE advertisements (Victron + BTHome) via bleak / BlueZ D-Bus (#109)
   electrical.py      #   latest Victron reading per device → MQTT state, Influx points (#109)
   energy.py          #   daily Wh by source and load, integrated on monotonic time (#113)
+  bthome.py / climate.py  # BTHome decoder; cabin temperature/humidity → MQTT state, Influx (#126)
   mqtt_io.py / influx_io.py   # edges (M1)
   main.py            #   wiring only
 tests/               # pytest, runs anywhere, no hardware
@@ -207,6 +208,7 @@ tag with trip IDs, prices, coordinates or free text.
 | `fuel` | raw | `method` (fuel_rate, maf_faer, maf_fixed) | `tank_gal`, `engine_used_gal`, `heater_used_gal`, `range_mi`, `mpg_rolling`, `mpg_instant_30s`, `fuel_rate_gph`, `stale`, `calibrating` |
 | `heater` | raw | `method` (wbus_pulses, runtime_datasheet, current) | `running`, `power_level`, `pump_hz`, `fuel_gph`, `used_gal` |
 | `electrical` | raw | `device` (bmv, mppt, dcdc, house) | `voltage_v`, `current_a`, `power_w`, `soc_pct`, `consumed_ah`, `time_to_go_s`, `alarm`, `aux_voltage_v`, `midpoint_voltage_v`, `temperature_c` (bmv); `pv_power_w`, `yield_today_wh`, `load_current_a` (mppt); `input_voltage_v`, `off_reason` (dcdc); `state`, `charger_error` (mppt, dcdc); `loads_w`, `alternator_w`, `estimated` (house: bigair's derived flows, #113) |
+| `climate` | raw | `location` (cabin) | `temperature_c`, `humidity_pct`, `battery_pct`: one point per new BTHome reading, about once a minute at most (#126) |
 | `load` | raw | `circuit` (fan, webasto, lights, internet, inverter, pi) | `current_a`, `voltage_v`, `power_w` |
 | `track` | history | `source` (gps_bt) | `lat`, `lon`, `alt_m`, `speed_mph`, `heading_deg`, `mpg_30s`, `grade_pct`, `hdop`, `trip_id` |
 | `fill_up` | history | `source` (live, manual, historical), `fill_type` (full, partial), `status` (confirmed, pending, skipped) | `gallons`, `price_per_gal`, `total_cost`, `odometer_mi`, `lat`, `lon`, `tank_before_gal`, `tank_after_gal`, `mpg_since_full`, `fill_id` |
@@ -648,3 +650,14 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     rate. The SD card isn't kept as a boot fallback: a copy that silently goes stale
     would boot with an old fuel state, which is worse than not booting. Recovery is a
     re-image plus the Mac's restic backups (#46).
+52. **2026-12-02 — Cabin temperature and humidity: a Shelly BLU H&T, decoded by bigair**
+    (Dan's request, #126; follows #45). It broadcasts unencrypted BTHome v2 (service data
+    0xFCD2) about every 60 s, repeated for about 1 s. The burst scanner that reads the
+    Victrons now also passes BTHome service data from `BTHOME_<LOCATION>_MAC`, so HA's
+    Bluetooth stays off. Adding the Pi's radio and the sensor in HA's UI (it auto-added
+    `bluetooth` and `bthome` entries) is undone: HA scans continuously and slows the GPS.
+    The 5 s windows catch about one reading in five, so the scan pause is jittered
+    (±20 %) to keep the windows from locking out of phase with the sensor. The sensor goes
+    unknown after 30 min of silence. Readings go to `bigair/climate/state` and to
+    `climate` in van_raw, one point per reading. Encryption isn't supported: turning it on
+    in the Shelly app makes bigair log a warning instead of decoding.

@@ -206,6 +206,34 @@ views:
               Charts and the mpg map: <a href="http://bigair-ha.local:3000/d/bigair-phone?kiosk"
               target="_blank">Grafana phone dashboard</a> (van Wi-Fi).
 
+      # Cabin temperature and humidity: Shelly BLU H&T over BTHome (#126).
+      - type: grid
+        cards:
+          - type: heading
+            heading: Cabin
+            heading_style: title
+            icon: mdi:thermometer
+          - type: tile
+            entity: sensor.bigair_van_cabin_temperature
+            name: Temperature
+            color: red
+            features_position: bottom
+            features:
+              - type: trend-graph
+                hours_to_show: 24
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.bigair_van_cabin_humidity
+            name: Humidity
+            color: blue
+            features_position: bottom
+            features:
+              - type: trend-graph
+                hours_to_show: 24
+            grid_options:
+              columns: 6
+
       # House electrical from the Victron devices over BLE (#109).
       - type: grid
         cards:

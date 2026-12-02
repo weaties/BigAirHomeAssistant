@@ -84,6 +84,22 @@ class VictronSample:
 
 
 @dataclass(frozen=True)
+class ClimateSample:
+    """One BTHome temperature/humidity reading (#126), e.g. the Shelly BLU H&T.
+
+    `location` is the Influx tag (from BTHOME_<LOCATION>_MAC). None = not in the packet.
+    """
+
+    ts: datetime  # UTC
+    mono_s: float  # time.monotonic() at the edge, for freshness and dedupe (#107)
+    location: str
+    temperature_c: float | None = None
+    humidity_pct: float | None = None
+    battery_pct: int | None = None
+    packet_id: int | None = None  # BTHome 0x00: changes with each new reading
+
+
+@dataclass(frozen=True)
 class GpsFix:
     ts: datetime  # UTC
     lat: float

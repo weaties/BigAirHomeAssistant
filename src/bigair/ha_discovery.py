@@ -28,6 +28,7 @@ FILL_RESPONSE_TOPIC = "bigair/fill_up/response"  # HA form / notification reply 
 FILL_RESULT_TOPIC = "bigair/fill_up/result"  # bigair → HA: what was logged, or why not
 VAN_STATE_TOPIC = "bigair/van/state"  # retained JSON: trip, battery, freshness (#64)
 ELECTRICAL_STATE_TOPIC = "bigair/electrical/state"  # retained JSON: Victron devices (#109)
+CLIMATE_STATE_TOPIC = "bigair/climate/state"  # retained JSON: BTHome sensors (#126)
 ONLINE = "online"
 OFFLINE = "offline"
 
@@ -166,6 +167,22 @@ ELECTRICAL_SENSORS = (
     ),
 )
 
+# Temperature and humidity from BTHome sensors (#126). A location here gets HA sensors;
+# its MAC goes in deploy/.env as BTHOME_<LOCATION>_MAC. Keys match ClimateTracker's
+# payload. HA shows °C or °F by its unit system. Renaming a location renames the
+# entities, which breaks the Van dashboard (tests/test_ha_dashboard.py catches it).
+CLIMATE_LOCATIONS = ("cabin",)
+CLIMATE_SENSORS = tuple(
+    _Sensor(f"{loc}_{key}", f"{loc.capitalize()} {name}", unit, precision, device_class,
+            state_topic=CLIMATE_STATE_TOPIC)
+    for loc in CLIMATE_LOCATIONS
+    for key, name, unit, precision, device_class in (
+        ("temperature_c", "temperature", "°C", 1, "temperature"),
+        ("humidity_pct", "humidity", "%", 0, "humidity"),
+        ("battery_pct", "sensor battery", "%", 0, "battery"),
+    )
+)  # fmt: skip
+
 _ROUNDING = {
     "tank_gal": 2,
     "range_mi": 0,
@@ -294,7 +311,7 @@ def discovery_messages() -> list[tuple[str, str]]:
             f"{DISCOVERY_PREFIX}/sensor/{NODE_ID}/{s.object_id}/config",
             json.dumps(_sensor_config(s), sort_keys=True),
         )
-        for s in (*SENSORS, *VAN_SENSORS, *ELECTRICAL_SENSORS)
+        for s in (*SENSORS, *VAN_SENSORS, *ELECTRICAL_SENSORS, *CLIMATE_SENSORS)
     ]
     out.append(
         (
