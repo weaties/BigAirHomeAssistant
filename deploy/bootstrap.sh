@@ -65,8 +65,8 @@ install_packages() {
   sudo apt-get update -qq
   # fake-hwclock (#107): the Pi 5's RTC has no battery and chrony doesn't keep
   # timesyncd's clock file, so after a power-off the clock booted days behind until
-  # the GPS fix. fake-hwclock saves the time hourly and at shutdown and restores it
-  # early in boot, so a cold boot starts at most an hour (or one power-off) behind.
+  # the GPS fix. fake-hwclock saves the time hourly (cron); clock_host's unit restores
+  # it early in boot and saves at shutdown, so a cold boot starts at most an hour behind.
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git jq chrony fake-hwclock \
     restic openssl curl ca-certificates
 
@@ -176,6 +176,21 @@ gps_host() {
   else
     echo "chrony GPS refclock unchanged."
   fi
+}
+
+clock_host() {
+  log "Clock restore at boot (#22, Decision #53)"
+  # fake-hwclock's own unit is masked by the Debian package, so its saved time was
+  # never loaded at boot. Our unit restores it before chrony starts, forward only:
+  # Debian's `fake-hwclock load` would also set the clock back on a warm reboot.
+  sudo install -D -m 0755 "$DEPLOY/host/bigair-clock-restore.sh" /usr/local/sbin/bigair-clock-restore
+  if install_if_changed "$DEPLOY/host/bigair-clock-restore.service" \
+      /etc/systemd/system/bigair-clock-restore.service; then
+    sudo systemctl daemon-reload
+  fi
+  sudo systemctl enable --now bigair-clock-restore.service >/dev/null 2>&1
+  echo "clock restore: $(systemctl is-enabled bigair-clock-restore.service)," \
+    "saved $(cat /etc/fake-hwclock.data 2>/dev/null || echo 'nothing yet') UTC"
 }
 
 tailscale_host() {
@@ -452,6 +467,7 @@ install_packages
 docker_log_limits
 secrets
 gps_host
+clock_host
 tailscale_host
 syncthing_host
 claude_code_host
