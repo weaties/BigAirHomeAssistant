@@ -126,6 +126,13 @@ integration across the downtime.
 
 ## Calibration against pump receipts
 
+**Status (2026-12-03, #130):** `5E` is VERIFIED from three full-to-full intervals
+(pooled pump/model 1.016; per-interval numbers in `docs/pid-register.md`), so
+`ServiceConfig.fuel_rate_verified` defaults to True and nothing is flagged
+`calibrating`. The k-factor learning below isn't built yet: k = 1.0. A single
+interval swings ±10 % with how full each "full" was, so judge k on pooled intervals.
+A new method (MAF × FAER, #18) starts unverified, flagged `calibrating` again.
+
 For each full-to-full interval of at least 100 mi:
 
 ```

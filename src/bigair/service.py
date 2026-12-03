@@ -58,7 +58,9 @@ class ServiceConfig:
     capacity_gal: float = 47.0
     prior_mpg: float = 15.0
     save_interval_s: float = 10.0
-    fuel_rate_verified: bool = False  # flip when 5E is VERIFIED (Decision #32)
+    # 5E VERIFIED 2026-12-03 (#130): three full-to-full intervals pooled at pump/model 1.016.
+    # A new fuel method (e.g. MAF × FAER, #18) must start False until it passes the gate.
+    fuel_rate_verified: bool = True
     fuel_method: str = "fuel_rate"
 
 

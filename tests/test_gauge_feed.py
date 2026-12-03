@@ -27,7 +27,7 @@ def test_feed_before_the_tank_is_known(tmp_path: Path) -> None:
     feed = _svc(tmp_path).gauge_feed(T0)
     assert feed["tank_gal"] is None and feed["range_mi"] is None
     assert feed["ts"] == "2026-11-20T18:00:00Z"
-    assert feed["calibrating"] is True
+    assert feed["calibrating"] is False  # 5E VERIFIED (#130)
 
 
 def test_feed_carries_tank_range_and_trip_buckets(tmp_path: Path) -> None:

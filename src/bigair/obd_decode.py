@@ -3,9 +3,9 @@
 Only signals in docs/pid-register.md are decoded:
 
 - `0D` vehicle speed: VERIFIED (2026-11-20 drive, ±2 % vs GPS).
-- `5E` engine fuel rate: RESPONDS. Used while calibrating (Decision #32): tank
-  and range are published flagged `calibrating` until a full-to-full pump
-  comparison verifies it.
+- `5E` engine fuel rate: VERIFIED 2026-12-03 (#130): three full-to-full pump
+  comparisons pooled at pump/model 1.016, so tank and range no longer carry the
+  `calibrating` flag (Decision #54).
 - `2F` fuel level: RESPONDS. Stock sender, a fill-up delta detector only
   (Decision #31), never shown as the tank reading.
 - `ATRV`: the WiCAN's own battery-voltage reading (an adapter command, not a

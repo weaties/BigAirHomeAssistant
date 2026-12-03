@@ -91,12 +91,18 @@ def test_filled_to_full_again_resets_the_tank(tmp_path: Path) -> None:
     assert _payload(svc, 3700)["tank_gal"] == 47.0
 
 
-def test_payload_flags_calibrating_until_fuel_rate_is_verified(tmp_path: Path) -> None:
+def test_5e_is_verified_so_the_tank_is_not_calibrating(tmp_path: Path) -> None:
+    """#130: three full-to-full intervals pooled at pump/model 1.016 (5 % gate)."""
     svc = _svc(tmp_path)
     svc.handle_manual_full(T0)
-    assert _payload(svc, 0)["calibrating"] is True
-    verified = _svc(tmp_path, fuel_rate_verified=True)
-    assert _payload(verified, 0)["calibrating"] is False
+    assert _payload(svc, 0)["calibrating"] is False
+
+
+def test_an_unverified_fuel_rate_is_still_flagged_calibrating(tmp_path: Path) -> None:
+    """A future fallback method (MAF × FAER, #18) starts unverified again."""
+    unverified = _svc(tmp_path, fuel_rate_verified=False)
+    unverified.handle_manual_full(T0)
+    assert _payload(unverified, 0)["calibrating"] is True
 
 
 def test_moving_then_silent_is_stale(tmp_path: Path) -> None:
@@ -146,7 +152,7 @@ def test_influx_points(tmp_path: Path) -> None:
     assert points["fuel"].fields["tank_gal"] == pytest.approx(47.0 - 3.6 / 3600, abs=1e-6)
     assert points["vehicle"].fields["speed_mph"] == 60.0
     assert points["fuel"].fields["stale"] is False
-    assert points["fuel"].fields["calibrating"] is True  # 5E not yet VERIFIED (Decision #32)
+    assert points["fuel"].fields["calibrating"] is False  # 5E VERIFIED (#130)
 
 
 def test_temperatures_become_an_engine_point(tmp_path: Path) -> None:
