@@ -673,3 +673,14 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     `chronyc burst` + `makestep` fixed it, and about a minute of readings landed ~15 min
     early in Influx. Never run `fake-hwclock load` on a running Pi. A cold boot now
     starts at most an hour behind, until GPS or NTP.
+54. **2026-12-03 — `5E` is VERIFIED; tank and range drop the `calibrating` flag** (Dan:
+    "leave the calibrated mode and go with the real data", #130; closes Decision #32's
+    exception). Three full-to-full intervals pooled at pump ÷ model **1.016** over about
+    1,130 mi (1.112, 0.968, 1.019 singly: how full each "full" was dominates one
+    interval). That's inside the 5 % gate. No correction factor is applied (k = 1.0),
+    which amends #32's "and the calibration factor is applied": the residual 1.6 % is
+    below the fill-to-fill noise, and it errs about 0.7 gal high at empty, which the
+    planner's reserve depths cover. `ServiceConfig.fuel_rate_verified` now defaults to
+    True, so HA, the dash and Grafana stop labelling the tank, and the planner stops
+    planning at `mpg × 0.93`. Heater fuel still isn't metered, so a winter of Webasto
+    use will show up as pump > model. Revisit k when pooled intervals drift past ±3 %.
