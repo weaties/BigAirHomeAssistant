@@ -36,6 +36,14 @@ def test_a_button_press_event_doesnt_stop_the_reading() -> None:
     assert (s.packet_id, s.humidity_pct, s.temperature_c) == (0xB6, 66, pytest.approx(11.0))
 
 
+def test_sbht_103c_packet_with_a_binary_flag_captured_on_the_van() -> None:
+    """2026-12-12 scan of the bed-level sensor (#133): 40 | 00 1c | 01 64 | 1e 00 |
+    2e 33 | 45 2e00. The 0x1E binary flag is skipped without losing what follows."""
+    s = _decode("40001c01641e002e33452e00")
+    assert (s.packet_id, s.battery_pct, s.humidity_pct) == (0x1C, 100, 51)
+    assert s.temperature_c == pytest.approx(4.6)
+
+
 def test_high_resolution_objects_from_the_spec_example() -> None:
     """bthome.io/encryption plaintext 02CA09 03BF13: 25.06 °C, 50.55 %."""
     s = _decode("4002ca0903bf13")

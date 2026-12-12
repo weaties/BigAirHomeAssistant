@@ -171,7 +171,9 @@ ELECTRICAL_SENSORS = (
 # its MAC goes in deploy/.env as BTHOME_<LOCATION>_MAC. Keys match ClimateTracker's
 # payload. HA shows °C or °F by its unit system. Renaming a location renames the
 # entities, which breaks the Van dashboard (tests/test_ha_dashboard.py catches it).
-CLIMATE_LOCATIONS = ("cabin",)
+# #133: the first sensor moved from the cabin to the kennel; the second sits at bed
+# level above the battery monitor.
+CLIMATE_LOCATIONS = ("kennel", "bed")
 CLIMATE_SENSORS = tuple(
     _Sensor(f"{loc}_{key}", f"{loc.capitalize()} {name}", unit, precision, device_class,
             state_topic=CLIMATE_STATE_TOPIC)
@@ -302,6 +304,14 @@ def _filled_to_full_config() -> dict[str, object]:
         "availability": [_ONLINE],
         "availability_mode": "all",
     }
+
+
+# Configs bigair once published and no longer does. The MQTT edge publishes an empty
+# retained payload to each, which makes HA remove the entity (#133: cabin → kennel).
+RETIRED_DISCOVERY_TOPICS = tuple(
+    f"{DISCOVERY_PREFIX}/sensor/{NODE_ID}/cabin_{key}/config"
+    for key in ("temperature_c", "humidity_pct", "battery_pct")
+)
 
 
 def discovery_messages() -> list[tuple[str, str]]:

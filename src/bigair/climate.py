@@ -1,4 +1,4 @@
-"""Cabin climate from BTHome sensors (#126): the Shelly BLU H&T.
+"""Climate from BTHome sensors (#126, #133): the Shelly BLU H&Ts.
 
 Keeps the latest reading per location. It gives the MQTT state that HA reads
 (`CLIMATE_STATE_TOPIC`, retained) and one `climate` point per new reading for

@@ -25,6 +25,7 @@ from bigair.ha_discovery import (
     MANUAL_FILL_TOPIC,
     OFFLINE,
     ONLINE,
+    RETIRED_DISCOVERY_TOPICS,
     discovery_messages,
 )
 
@@ -50,6 +51,8 @@ async def run_mqtt(
                 await client.publish(AVAILABILITY_TOPIC, ONLINE, qos=1, retain=True)
                 for topic, payload in discovery_messages():
                     await client.publish(topic, payload, qos=1, retain=True)
+                for topic in RETIRED_DISCOVERY_TOPICS:  # HA drops the entity (#133)
+                    await client.publish(topic, b"", qos=1, retain=True)
                 await client.subscribe(MANUAL_FILL_TOPIC, qos=1)
                 await client.subscribe(FILL_RESPONSE_TOPIC, qos=1)
 

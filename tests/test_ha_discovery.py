@@ -14,6 +14,7 @@ from bigair.ha_discovery import (
     MANUAL_FILL_TOPIC,
     OFFLINE,
     ONLINE,
+    RETIRED_DISCOVERY_TOPICS,
     VAN_STATE_TOPIC,
     discovery_messages,
     fuel_state_payload,
@@ -150,9 +151,10 @@ def test_text_states_have_no_unit_or_state_class() -> None:
 
 
 def test_climate_sensors_read_the_trackers_keys() -> None:
-    """#126: one temperature, humidity and battery sensor per known location."""
+    """#126, #133: one temperature, humidity and battery sensor per known location."""
     from bigair.climate import ClimateTracker
 
+    assert CLIMATE_LOCATIONS == ("kennel", "bed")
     keys = set(json.loads(ClimateTracker(CLIMATE_LOCATIONS).state_payload(0.0)))
     configs = {
         str(c["object_id"]): c
@@ -160,11 +162,23 @@ def test_climate_sensors_read_the_trackers_keys() -> None:
         if c.get("state_topic") == CLIMATE_STATE_TOPIC
     }
     assert set(configs) == keys
-    t = configs["cabin_temperature_c"]
-    assert (t["name"], t["device_class"], t["unit_of_measurement"]) == (
-        "Cabin temperature",
-        "temperature",
-        "°C",
-    )
-    assert configs["cabin_humidity_pct"]["device_class"] == "humidity"
-    assert configs["cabin_battery_pct"]["device_class"] == "battery"
+    for loc, title in (("kennel", "Kennel"), ("bed", "Bed")):
+        t = configs[f"{loc}_temperature_c"]
+        assert (t["name"], t["device_class"], t["unit_of_measurement"]) == (
+            f"{title} temperature",
+            "temperature",
+            "°C",
+        )
+        assert configs[f"{loc}_humidity_pct"]["device_class"] == "humidity"
+        assert configs[f"{loc}_battery_pct"]["device_class"] == "battery"
+
+
+def test_retired_cabin_sensors_are_cleared_not_republished() -> None:
+    """#133: the cabin sensor moved to the kennel. Its retained configs get an empty
+    payload so HA removes the orphan entities, and they're never published again."""
+    cabin = {
+        f"homeassistant/sensor/bigair/cabin_{k}/config"
+        for k in ("temperature_c", "humidity_pct", "battery_pct")
+    }
+    assert set(RETIRED_DISCOVERY_TOPICS) >= cabin
+    assert not set(RETIRED_DISCOVERY_TOPICS) & set(_configs())

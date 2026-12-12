@@ -43,8 +43,8 @@ soc_pct, consumed_ah, time_to_go_s (bmv); pv_power_w, yield_today_wh, state (mpp
 input_voltage_v, state, off_reason (dcdc)
 - electrical device=house: loads_w, alternator_w, estimated (bigair-derived)
 - load (tag circuit: fan, webasto, lights, internet, inverter, pi): current_a, voltage_v, power_w
-- climate (tag location: cabin; about once a minute at most): temperature_c, \
-humidity_pct, battery_pct
+- climate (tag location: kennel, bed; cabin before 2026-12-12; about once a minute \
+at most): temperature_c, humidity_pct, battery_pct
 
 van_history:
 - track (tag source): lat, lon, alt_m, speed_mph, heading_deg, mpg_30s, hdop, trip_id
