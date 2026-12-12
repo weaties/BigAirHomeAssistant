@@ -146,7 +146,7 @@ def _run(args: argparse.Namespace) -> int:
     vkeys, vproblems = victron_keys(dict(env))
     for problem in vproblems:
         logger.warning("Victron config: {}", problem)
-    # Cabin climate (#126): BTHome sensors (Shelly BLU H&T), MACs in deploy/.env.
+    # Climate (#126, #133): BTHome sensors (Shelly BLU H&T), MACs in deploy/.env.
     from bigair.climate import ClimateTracker, bthome_sensors
 
     bthome, bproblems = bthome_sensors(env)

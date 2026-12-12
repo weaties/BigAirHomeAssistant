@@ -151,7 +151,7 @@ src/bigair/          # all Python; one small module per concern
   victron_io.py      #   edge: BLE advertisements (Victron + BTHome) via bleak / BlueZ D-Bus (#109)
   electrical.py      #   latest Victron reading per device → MQTT state, Influx points (#109)
   energy.py          #   daily Wh by source and load, integrated on monotonic time (#113)
-  bthome.py / climate.py  # BTHome decoder; cabin temperature/humidity → MQTT state, Influx (#126)
+  bthome.py / climate.py  # BTHome decoder; kennel + bed temperature/humidity → MQTT state, Influx (#126)
   mqtt_io.py / influx_io.py   # edges (M1)
   main.py            #   wiring only
 tests/               # pytest, runs anywhere, no hardware
@@ -208,7 +208,7 @@ tag with trip IDs, prices, coordinates or free text.
 | `fuel` | raw | `method` (fuel_rate, maf_faer, maf_fixed) | `tank_gal`, `engine_used_gal`, `heater_used_gal`, `range_mi`, `mpg_rolling`, `mpg_instant_30s`, `fuel_rate_gph`, `stale`, `calibrating` |
 | `heater` | raw | `method` (wbus_pulses, runtime_datasheet, current) | `running`, `power_level`, `pump_hz`, `fuel_gph`, `used_gal` |
 | `electrical` | raw | `device` (bmv, mppt, dcdc, house) | `voltage_v`, `current_a`, `power_w`, `soc_pct`, `consumed_ah`, `time_to_go_s`, `alarm`, `aux_voltage_v`, `midpoint_voltage_v`, `temperature_c` (bmv); `pv_power_w`, `yield_today_wh`, `load_current_a` (mppt); `input_voltage_v`, `off_reason` (dcdc); `state`, `charger_error` (mppt, dcdc); `loads_w`, `alternator_w`, `estimated` (house: bigair's derived flows, #113) |
-| `climate` | raw | `location` (cabin) | `temperature_c`, `humidity_pct`, `battery_pct`: one point per new BTHome reading, about once a minute at most (#126) |
+| `climate` | raw | `location` (kennel, bed; cabin before 2026-12-12) | `temperature_c`, `humidity_pct`, `battery_pct`: one point per new BTHome reading, about once a minute at most per sensor (#126, #133) |
 | `load` | raw | `circuit` (fan, webasto, lights, internet, inverter, pi) | `current_a`, `voltage_v`, `power_w` |
 | `track` | history | `source` (gps_bt) | `lat`, `lon`, `alt_m`, `speed_mph`, `heading_deg`, `mpg_30s`, `grade_pct`, `hdop`, `trip_id` |
 | `fill_up` | history | `source` (live, manual, historical), `fill_type` (full, partial), `status` (confirmed, pending, skipped) | `gallons`, `price_per_gal`, `total_cost`, `odometer_mi`, `lat`, `lon`, `tank_before_gal`, `tank_after_gal`, `mpg_since_full`, `fill_id` |
@@ -684,3 +684,12 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     True, so HA, the dash and Grafana stop labelling the tank, and the planner stops
     planning at `mpg × 0.93`. Heater fuel still isn't metered, so a winter of Webasto
     use will show up as pump > model. Revisit k when pooled intervals drift past ±3 %.
+54. **2026-12-12 — A second Shelly BLU H&T; locations are `kennel` and `bed`** (Dan,
+    #133). The first sensor (SBHT-203C) moves from the cabin to the dog's kennel, and
+    a new SBHT-103C sits above the battery monitor at bed level. Both share the one
+    burst scanner. Influx history tagged `cabin` keeps its tag, because the sensor
+    really was in the cabin then; queries that want the whole history of that sensor
+    read `cabin` and `kennel`. The `cabin` HA entities are removed: bigair publishes
+    an empty retained payload to their discovery topics (`RETIRED_DISCOVERY_TOPICS`)
+    on every connect. The SBHT-103C also sends object 0x1E (a one-byte binary flag),
+    which the decoder already skips.

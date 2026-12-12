@@ -42,7 +42,7 @@ VERIFIED criteria are in `docs/pid-register.md`.
   power", …) and writes `electrical` points every 10 s per device. Freshness uses
   monotonic time (#107). After 2 min of silence a device's values go null (unknown).
 - **Same scanner, other devices:** `ble_adverts` also passes BTHome service data
-  (the cabin Shelly BLU H&T, #126, decoded in `bthome.py`). Never start a second
+  (the kennel and bed-level Shelly BLU H&Ts, #126/#133, decoded in `bthome.py`). Never start a second
   BleakScanner: each one is more time the GPS loses the radio.
 - **Adding a Victron device:** add its MAC and key pair to `.env`. If it uses a record
   type other than 0x01, 0x02 or 0x04, add that layout from the spec to
