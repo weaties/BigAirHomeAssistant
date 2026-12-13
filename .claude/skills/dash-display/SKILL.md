@@ -82,8 +82,10 @@ use the name. Never publish 8091 on `0.0.0.0`.
 
 Legibility: nothing smaller than 33 px. The panel sits on the dash and is read
 at a glance (Dan asked for 1.5× the original 22–32 px labels). The tank level is
-an analog arc (E at 9 o'clock, F at 3 o'clock, `needle_angle()`) with no needle
-when the level is unknown. The footer's screen name is drawn only when it fits
+an analog arc spanning 160° over the top (`ARC_SPAN_DEG`, `needle_angle()`) with no
+needle when the level is unknown. Its ends carry gallons in the tank (left) and
+gallons to fill, capacity − tank (right; `gauge_end_labels()`), both "--" when the
+level is unknown or stale, because the to-fill number is read at the pump (#139). The footer's screen name is drawn only when it fits
 beside the status.
 
 Rules: a stale or missing reading shows dashes or a strike-through plus
