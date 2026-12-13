@@ -25,7 +25,8 @@ log()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33mWARN: %s\033[0m\n' "$*" >&2; }
 die()  { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 
-env_get() { grep -E "^$1=" "$ENV_FILE" | head -1 | cut -d= -f2- | sed 's/[[:space:]]*#.*$//'; }
+# A missing key gives "" (not a failure: under pipefail grep's exit 1 would stop the script, #135).
+env_get() { { grep -E "^$1=" "$ENV_FILE" || true; } | head -1 | cut -d= -f2- | sed 's/[[:space:]]*#.*$//'; }
 env_set() {  # replace KEY=... in place (value must not contain '|')
   local key="$1" value="$2"
   if grep -qE "^$key=" "$ENV_FILE"; then
