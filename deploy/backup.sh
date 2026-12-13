@@ -24,7 +24,8 @@ OWNER="$(stat -c %U "$REPO")"  # the Mac pulls as this user over SSH
 COMPOSE=(docker compose -f "$REPO/deploy/docker-compose.yml")
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-env_get() { grep -E "^$1=" "$ENV_FILE" | head -1 | cut -d= -f2- | sed 's/[[:space:]]*#.*$//'; }
+# A missing key gives "" (not a failure: under pipefail grep's exit 1 would stop the script, #135).
+env_get() { { grep -E "^$1=" "$ENV_FILE" || true; } | head -1 | cut -d= -f2- | sed 's/[[:space:]]*#.*$//'; }
 
 status() {  # status ok|failed message [snapshot]
   python3 - "$STATUS" "$1" "$2" "${3:-}" "$started" <<'EOF'
