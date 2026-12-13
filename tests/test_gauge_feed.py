@@ -26,6 +26,7 @@ def _svc(tmp_path: Path) -> FuelService:
 def test_feed_before_the_tank_is_known(tmp_path: Path) -> None:
     feed = _svc(tmp_path).gauge_feed(T0)
     assert feed["tank_gal"] is None and feed["range_mi"] is None
+    assert feed["range_low_mi"] is None and feed["range_high_mi"] is None
     assert feed["ts"] == "2026-11-20T18:00:00Z"
     assert feed["calibrating"] is False  # 5E VERIFIED (#130)
 
@@ -42,6 +43,7 @@ def test_feed_carries_tank_range_and_trip_buckets(tmp_path: Path) -> None:
     feed = svc.gauge_feed(T0 + timedelta(seconds=241))
     assert feed["tank_gal"] == pytest.approx(47.0 - 4.0 * 239 / 3600, abs=0.01)
     assert feed["range_mi"] is not None
+    assert feed["range_low_mi"] is None  # 4 mi of history: no band yet (#142)
     assert feed["capacity_gal"] == 47.0
     assert feed["mpg_spark"] == pytest.approx([15.0], rel=0.01)
     assert feed["stale"] is False
@@ -57,6 +59,8 @@ def test_display_parses_the_feed() -> None:
             "stale": False,
             "calibrating": True,
             "mpg_spark": [14.0, 15.5],
+            "range_low_mi": 560.0,
+            "range_high_mi": 640.0,
         }
     )
     assert state == GaugeState(
@@ -67,6 +71,8 @@ def test_display_parses_the_feed() -> None:
         updated=T0,
         stale=False,
         calibrating=True,
+        range_low_mi=560.0,
+        range_high_mi=640.0,
     )
 
 

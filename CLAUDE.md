@@ -205,7 +205,7 @@ tag with trip IDs, prices, coordinates or free text.
 | `engine` | raw | `source` (wican) | `rpm`, `coolant_temp_c`, `oil_temp_c`, `intake_air_temp_c`, `maf_g_s`, `faer_ratio`, `engine_load_pct`, `boost_kpa`, `fuel_rate_lph` |
 | `vehicle` | raw | `source` | `speed_mph`, `odometer_mi`, `battery_v`, `ambient_temp_c` |
 | `driver` | raw | `source` (wican, can) | `throttle_pct`, `cruise_active`, `cruise_set_mph`, `brake_active` |
-| `fuel` | raw | `method` (fuel_rate, maf_faer, maf_fixed) | `tank_gal`, `engine_used_gal`, `heater_used_gal`, `range_mi`, `mpg_rolling`, `mpg_instant_30s`, `fuel_rate_gph`, `stale`, `calibrating` |
+| `fuel` | raw | `method` (fuel_rate, maf_faer, maf_fixed) | `tank_gal`, `engine_used_gal`, `heater_used_gal`, `range_mi`, `range_low_mi`, `range_high_mi` (band, #142), `mpg_rolling`, `mpg_instant_30s`, `fuel_rate_gph`, `stale`, `calibrating` |
 | `heater` | raw | `method` (wbus_pulses, runtime_datasheet, current) | `running`, `power_level`, `pump_hz`, `fuel_gph`, `used_gal` |
 | `electrical` | raw | `device` (bmv, mppt, dcdc, house) | `voltage_v`, `current_a`, `power_w`, `soc_pct`, `consumed_ah`, `time_to_go_s`, `alarm`, `aux_voltage_v`, `midpoint_voltage_v`, `temperature_c` (bmv); `pv_power_w`, `yield_today_wh`, `load_current_a` (mppt); `input_voltage_v`, `off_reason` (dcdc); `state`, `charger_error` (mppt, dcdc); `loads_w`, `alternator_w`, `estimated` (house: bigair's derived flows, #113) |
 | `climate` | raw | `location` (kennel, bed; cabin before 2026-12-12) | `temperature_c`, `humidity_pct`, `battery_pct`: one point per new BTHome reading, about once a minute at most per sensor (#126, #133) |
@@ -693,3 +693,14 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     an empty retained payload to their discovery topics (`RETIRED_DISCOVERY_TOPICS`)
     on every connect. The SBHT-103C also sends object 0x1E (a one-byte binary flag),
     which the decoder already skips.
+55. **2026-12-13 — Range has a pessimistic–optimistic band from the spread of past driving
+    mpg** (Dan: "a range of range", #142). Band = tank × the 10th and 90th percentile of
+    measured driving mpg over windows as long as the current range, clamped to 25–300 mi,
+    because mpg over a long stretch varies less than over a short one (on the
+    2026-11/12 trip: 14.1–18.0 over 50 mi, 15.1–16.6 over 300 mi). The history is
+    3,000 mi of 10 mi chunks in the state file; gap estimates stay out of it. The band
+    is unknown until the history covers three windows, and it always contains the
+    centre range. Dan chose this over full-tank (pump) mpg history, which is wider
+    because it includes idle and heater fuel; like the centre range, the band ignores
+    heater fuel until #137. `bigair seed-range-history` fills an empty history once from
+    Influx, run with the bigair service stopped.

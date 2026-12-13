@@ -158,7 +158,9 @@ def fuel_point(
     *,
     stale: bool | None = None,
     calibrating: bool | None = None,
+    range_band_mi: tuple[float, float] | None = None,
 ) -> Point:
+    low, high = range_band_mi if range_band_mi is not None else (None, None)
     return Point(
         "fuel",
         ts,
@@ -168,6 +170,8 @@ def fuel_point(
             "engine_used_gal": engine_used_gal,
             "heater_used_gal": heater_used_gal,
             "range_mi": range_mi,
+            "range_low_mi": low,  # range band (#142); absent until enough history
+            "range_high_mi": high,
             "mpg_rolling": mpg_rolling,
             "mpg_instant_30s": mpg_instant_30s,
             "fuel_rate_gph": fuel_rate_gph,

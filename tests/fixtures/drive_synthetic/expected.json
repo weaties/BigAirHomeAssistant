@@ -39,6 +39,11 @@
     "range_mi": 687.0,
     "odometer_mi": 41315.0
   },
+  "range_band": {
+    "_comment": "#142: every driven mile is measured (no gaps), so the history holds all 115 mi (odometer 41200 -> 41315); band needs 3 x 300 mi, so it stays unknown.",
+    "history_mi": 115.0,
+    "band_at_end": null
+  },
   "instant_mpg_30s": {
     "highway_mid": 15.476,
     "idle_mid": null

@@ -150,3 +150,40 @@ def test_gauge_needle_moves_with_the_tank() -> None:
     half = render_gauge(_fresh(23.5), NOW, tz="UTC").crop((600, 0, WIDTH, 250))
     full = render_gauge(_fresh(47.0), NOW, tz="UTC").crop((600, 0, WIDTH, 250))
     assert half.tobytes() != full.tobytes()
+
+
+# --- range band (#142) ----------------------------------------------------------
+
+
+def test_range_band_text_is_the_rounded_band() -> None:
+    from bigair.display_render import range_band_text
+
+    state = GaugeState(
+        tank_gal=21.0, range_mi=342.0, updated=NOW, range_low_mi=317.4, range_high_mi=349.6
+    )
+    assert range_band_text(state, NOW) == "317-350"
+
+
+def test_range_band_text_is_none_when_unknown_or_stale() -> None:
+    from bigair.display_render import range_band_text
+
+    no_band = GaugeState(tank_gal=21.0, range_mi=342.0, updated=NOW)
+    stale = GaugeState(
+        tank_gal=21.0,
+        range_mi=342.0,
+        updated=NOW - timedelta(minutes=6),
+        range_low_mi=317.0,
+        range_high_mi=350.0,
+    )
+    assert range_band_text(no_band, NOW) is None
+    assert range_band_text(stale, NOW) is None
+
+
+def test_band_is_drawn_on_the_fuel_screen() -> None:
+    plain = GaugeState(tank_gal=21.0, range_mi=342.0, updated=NOW)
+    band = GaugeState(
+        tank_gal=21.0, range_mi=342.0, updated=NOW, range_low_mi=317.0, range_high_mi=350.0
+    )
+    a = render_gauge(plain, NOW, tz="UTC").crop((0, 255, 620, 400)).tobytes()
+    b = render_gauge(band, NOW, tz="UTC").crop((0, 255, 620, 400)).tobytes()
+    assert a != b

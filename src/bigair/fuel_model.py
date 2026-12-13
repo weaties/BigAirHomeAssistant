@@ -7,6 +7,8 @@ durable state file (bigair.state_file).
 
 from __future__ import annotations
 
+import math
+import statistics
 from collections import deque
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
@@ -17,6 +19,8 @@ from loguru import logger
 from bigair.signals import FillStatus, FillType, FuelState
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from bigair.signals import FillUp, ObdSample
 
 LITRES_PER_GAL = 3.785411784
@@ -41,6 +45,12 @@ MAX_GAP_ESTIMATE_S = 3600.0  # longer gaps aren't estimated: no clock is that tr
 CLOCK_STEP_WARN_S = 5.0  # wall and monotonic time disagreeing by more → the clock stepped
 STALE_AFTER_S = 60.0  # no valid fuel rate this long with ignition on → stale
 ROLLING_CHUNK_MI = 1.0  # rolling-window granularity; the oldest chunk is pro-rated
+# Range band (#142): spread of past driving mpg over windows as long as the range.
+HISTORY_CHUNK_MI = 10.0  # band history granularity
+HISTORY_KEEP_MI = 3000.0  # about two months of van life; older driving ages out
+BAND_MIN_WINDOW_MI = 25.0
+BAND_MAX_WINDOW_MI = 300.0  # longer windows vary less, so capping errs wide near full
+BAND_HISTORY_WINDOWS = 3.0  # history must cover this many windows before a band shows
 CHECKPOINT_EVERY_S = 10.0  # counter history, so a late-confirmed fill applies at its own time
 CHECKPOINT_KEEP = timedelta(hours=24)
 SNAPSHOT_VERSION = 1
@@ -85,6 +95,7 @@ class FuelModel:
         self._last: ObdSample | None = None  # last accepted sample (integration baseline)
         self._last_valid_ts: datetime | None = None  # last sample with a usable fuel rate
         self._rolling: deque[_Chunk] = deque([_Chunk()])  # newest chunk is open, on the right
+        self._history: deque[_Chunk] = deque([_Chunk()])  # band history, same layout
         self._instant: deque[tuple[datetime, float, float]] = deque()  # (ts, miles, gal) steps
         self._checkpoints: deque[_Checkpoint] = deque([_Checkpoint.of(state)])
         self.last_fill: FillResult | None = None
@@ -179,6 +190,62 @@ class FuelModel:
         window = self.config.rolling_window_mi
         while sum(c.miles for c in self._rolling) - self._rolling[0].miles >= window:
             self._rolling.popleft()
+        self._add_history(miles, gal)
+
+    def _add_history(self, miles: float, gal: float) -> None:
+        chunk = self._history[-1]
+        chunk.miles += miles
+        chunk.gal += gal
+        if chunk.miles >= HISTORY_CHUNK_MI:
+            self._history.append(_Chunk())
+            while self.history_mi - self._history[0].miles >= HISTORY_KEEP_MI:
+                self._history.popleft()
+
+    def seed_history(self, steps: Iterable[tuple[float, float]]) -> None:
+        """Fill an empty band history from past measured driving, as (miles, gallons) steps.
+
+        For a one-off seed from Influx after an upgrade. A history that already
+        holds driving is left alone, so a re-run can't double-count.
+        """
+        if self.history_mi > 0:
+            logger.warning("band history already holds {:.0f} mi; not seeding", self.history_mi)
+            return
+        for miles, gal in steps:
+            self._add_history(miles, gal)
+
+    @property
+    def history_mi(self) -> float:
+        """Measured driving miles held for the range band."""
+        return sum(c.miles for c in self._history)
+
+    @property
+    def range_band_mi(self) -> tuple[float, float] | None:
+        """(pessimistic, optimistic) range: tank × p10 and p90 of past window mpg.
+
+        Windows are as long as the centre range, clamped to 25–300 mi: a long
+        range averages out headwinds and climbs, a short one doesn't. Unknown
+        (None) until the history covers three windows. The band always
+        contains range_mi, so the centre never sits outside its own band.
+        """
+        tank = max(self.tank_gal, 0.0)
+        if tank == 0.0:
+            return 0.0, 0.0
+        centre = self.range_mi
+        window = min(max(centre, BAND_MIN_WINDOW_MI), BAND_MAX_WINDOW_MI)
+        closed = list(self._history)[:-1]  # the open chunk is still filling
+        if sum(c.miles for c in closed) < BAND_HISTORY_WINDOWS * window:
+            return None
+        k = math.ceil(window / HISTORY_CHUNK_MI - 1e-9)
+        mpgs = []
+        for i in range(len(closed) - k + 1):
+            run = closed[i : i + k]
+            gal = sum(c.gal for c in run)
+            if gal > 0:
+                mpgs.append(sum(c.miles for c in run) / gal)
+        if len(mpgs) < 2:
+            return None
+        deciles = statistics.quantiles(mpgs, n=10, method="inclusive")
+        return min(tank * deciles[0], centre), max(tank * deciles[-1], centre)
 
     def _trim_instant(self, now: datetime) -> None:
         cutoff = now - timedelta(seconds=self.config.instant_window_s)
@@ -259,6 +326,7 @@ class FuelModel:
             "version": SNAPSHOT_VERSION,
             "state": state,
             "rolling": [[c.miles, c.gal] for c in self._rolling],
+            "history": [[c.miles, c.gal] for c in self._history],
         }
 
     @classmethod
@@ -273,6 +341,10 @@ class FuelModel:
         model._rolling = deque(_Chunk(miles, gal) for miles, gal in data["rolling"])
         if not model._rolling:
             model._rolling.append(_Chunk())
+        # Snapshots from before the band (#142) have no history: start empty.
+        model._history = deque(_Chunk(miles, gal) for miles, gal in data.get("history", []))
+        if not model._history:
+            model._history.append(_Chunk())
         return model
 
     @property

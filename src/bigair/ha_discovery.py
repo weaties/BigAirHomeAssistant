@@ -69,6 +69,9 @@ class _Sensor:
 SENSORS = (
     _Sensor("tank_gal", "Fuel tank", "gal", 1, "volume_storage", stale_gated=True),
     _Sensor("range_mi", "Range", "mi", 0, "distance", stale_gated=True),
+    # Range band (#142): tank × p10 / p90 of past driving mpg; unknown until enough history.
+    _Sensor("range_low_mi", "Range (pessimistic)", "mi", 0, "distance", stale_gated=True),
+    _Sensor("range_high_mi", "Range (optimistic)", "mi", 0, "distance", stale_gated=True),
     _Sensor("mpg_rolling", "Fuel economy (150 mi)", "mpg", 1, icon="mdi:gas-station"),
     _Sensor("mpg_instant_30s", "Fuel economy (30 s)", "mpg", 1, icon="mdi:speedometer"),
     _Sensor("mpg_since_full", "Fuel economy (last fill)", "mpg", 1, icon="mdi:fuel"),
@@ -188,6 +191,8 @@ CLIMATE_SENSORS = tuple(
 _ROUNDING = {
     "tank_gal": 2,
     "range_mi": 0,
+    "range_low_mi": 0,
+    "range_high_mi": 0,
     "mpg_rolling": 2,
     "mpg_instant_30s": 2,
     "mpg_since_full": 2,
@@ -373,11 +378,15 @@ def fuel_state_payload(
     *,
     calibrating: bool = False,
     fill_pending: bool = False,
+    range_band_mi: tuple[float, float] | None = None,
 ) -> str:
     """The retained JSON on FUEL_STATE_TOPIC (keys match the sensor object_ids)."""
+    low, high = range_band_mi if range_band_mi is not None else (None, None)
     values = {
         "tank_gal": tank_gal,
         "range_mi": range_mi,
+        "range_low_mi": low,
+        "range_high_mi": high,
         "mpg_rolling": mpg_rolling,
         "mpg_instant_30s": mpg_instant_30s,
         "mpg_since_full": mpg_since_full,
