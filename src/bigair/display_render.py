@@ -272,8 +272,8 @@ def render_gauge(
         (40 + draw.textlength(tank, font=_font(170)) + 20, 140), "gal", font=_font(60), fill=ink
     )
 
-    # Analog fuel gauge: E at 9 o'clock, F at 3 o'clock, needle at the level.
-    _arc_gauge(draw, state, ink)
+    # Analog fuel gauge: a 160° arc over the top, gallons in tank and to fill at its ends.
+    _arc_gauge(draw, state, ink, gauge_end_labels(state, now), low)
 
     # Range.
     rng = "--" if state.range_mi is None else f"{state.range_mi:.0f}"
@@ -319,17 +319,42 @@ def _footer(
         draw.text((title_x, y + 4), title, font=_font(42), fill=GREY)
 
 
+ARC_SPAN_DEG = 160.0  # symmetric about 12 o'clock (#139)
+ARC_START_DEG = 270.0 - ARC_SPAN_DEG / 2  # empty, 10° above 9 o'clock
+ARC_END_DEG = 270.0 + ARC_SPAN_DEG / 2  # full, 10° above 3 o'clock
+
+
 def needle_angle(frac: float) -> float:
-    """PIL angle for a tank fraction: 180 (E, 9 o'clock) through 270 (top) to 360 (F)."""
-    return 180.0 + 180.0 * min(max(frac, 0.0), 1.0)
+    """PIL angle for a tank fraction: 190 (empty) through 270 (top) to 350 (full)."""
+    return ARC_START_DEG + ARC_SPAN_DEG * min(max(frac, 0.0), 1.0)
+
+
+def gauge_end_labels(state: GaugeState, now: datetime) -> tuple[str, str]:
+    """Gallons in the tank (left end) and gallons to fill, capacity − tank (right end).
+
+    The to-fill number predicts the pump, so an unknown or stale level shows
+    "--" for both rather than an old number that looks current.
+    """
+    if state.tank_gal is None or is_stale(state, now):
+        return "--", "--"
+    missing = max(state.capacity_gal - state.tank_gal, 0.0)
+    return f"{state.tank_gal:.1f}", f"{missing:.1f}"
 
 
 ARC_CX, ARC_CY, ARC_R = 780, 192, 150
 
 
-def _arc_gauge(draw: ImageDraw.ImageDraw, state: GaugeState, ink: int) -> None:
+def _arc_gauge(
+    draw: ImageDraw.ImageDraw,
+    state: GaugeState,
+    ink: int,
+    ends: tuple[str, str],
+    low: bool,
+) -> None:
     cx, cy, r = ARC_CX, ARC_CY, ARC_R
-    draw.arc((cx - r, cy - r, cx + r, cy + r), 180, 360, fill=ink, width=6)  # the dial
+    draw.arc(
+        (cx - r, cy - r, cx + r, cy + r), ARC_START_DEG, ARC_END_DEG, fill=ink, width=6
+    )  # the dial
     for i in range(5):  # E, 1/4, 1/2, 3/4, F
         a = math.radians(needle_angle(i / 4))
         inner = r - (34 if i % 2 == 0 else 22)
@@ -341,8 +366,7 @@ def _arc_gauge(draw: ImageDraw.ImageDraw, state: GaugeState, ink: int) -> None:
             fill=ink,
             width=6,
         )
-    draw.text((cx - r - 6, cy + 6), "E", font=_font(42), fill=ink)
-    draw.text((cx + r - 22, cy + 6), "F", font=_font(42), fill=ink)
+    _gauge_ends(draw, ends, ink, GREY if not low else ink)
     hub = 14
     if state.tank_gal is None:
         draw.ellipse((cx - hub, cy - hub, cx + hub, cy + hub), outline=ink, width=4)
@@ -356,6 +380,20 @@ def _arc_gauge(draw: ImageDraw.ImageDraw, state: GaugeState, ink: int) -> None:
     draw.text(
         (cx - draw.textlength(pct, font=_font(36)) / 2, cy + 18), pct, font=_font(36), fill=ink
     )
+
+
+def _gauge_ends(draw: ImageDraw.ImageDraw, ends: tuple[str, str], ink: int, caption: int) -> None:
+    """Gallons in tank under the empty end, gallons to fill under the full end."""
+    cx, cy, r = ARC_CX, ARC_CY, ARC_R
+    dx = r * math.cos(math.radians(ARC_SPAN_DEG / 2 - 90))  # end's offset from the hub
+    top = cy + r * math.sin(math.radians(ARC_START_DEG)) + 8
+    for (value, label), centre in zip(
+        ((ends[0], "in tank"), (ends[1], "to fill")), (cx - dx, cx + dx), strict=True
+    ):
+        for text, size, fill, y in ((value, 42, ink, top), (label, 33, caption, top + 42)):
+            w = draw.textlength(text, font=_font(size))
+            x = min(max(centre - w / 2, 8), WIDTH - 8 - w)  # keep it on the panel
+            draw.text((x, y), text, font=_font(size), fill=fill)
 
 
 def _num(v: float | None, fmt: str = ".1f") -> str:

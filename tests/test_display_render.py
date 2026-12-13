@@ -114,13 +114,36 @@ def test_low_fuel_is_drawn_inverted() -> None:
 
 
 @pytest.mark.parametrize(
-    ("frac", "deg"), [(0.0, 180.0), (0.5, 270.0), (1.0, 360.0), (-0.2, 180.0), (1.3, 360.0)]
+    ("frac", "deg"), [(0.0, 190.0), (0.5, 270.0), (1.0, 350.0), (-0.2, 190.0), (1.3, 350.0)]
 )
-def test_needle_sweeps_e_to_f_across_the_top(frac: float, deg: float) -> None:
-    """PIL angles: 180 is 9 o'clock (E), 270 is 12 o'clock, 360 is 3 o'clock (F)."""
+def test_needle_sweeps_a_160_degree_arc_across_the_top(frac: float, deg: float) -> None:
+    """PIL angles: 270 is 12 o'clock; empty and full sit 80° either side (#139)."""
     from bigair.display_render import needle_angle
 
     assert needle_angle(frac) == pytest.approx(deg)
+
+
+@pytest.mark.parametrize(
+    ("tank", "left", "right"),
+    [(31.2, "31.2", "15.8"), (47.0, "47.0", "0.0"), (0.0, "0.0", "47.0"), (49.0, "49.0", "0.0")],
+)
+def test_gauge_ends_show_gallons_in_tank_and_gallons_to_fill(
+    tank: float, left: str, right: str
+) -> None:
+    """Left end: gallons in the tank. Right end: capacity − tank, the predicted fill (#139)."""
+    from bigair.display_render import gauge_end_labels
+
+    assert gauge_end_labels(_fresh(tank), NOW) == (left, right)
+
+
+def test_gauge_ends_show_dashes_when_the_level_is_unknown_or_stale() -> None:
+    """The to-fill number is acted on at the pump: never show an old one as current."""
+    from bigair.display_render import gauge_end_labels
+
+    unknown = GaugeState(tank_gal=None, range_mi=None, updated=NOW)
+    stale = GaugeState(tank_gal=30.0, range_mi=450.0, updated=NOW - timedelta(minutes=6))
+    assert gauge_end_labels(unknown, NOW) == ("--", "--")
+    assert gauge_end_labels(stale, NOW) == ("--", "--")
 
 
 def test_gauge_needle_moves_with_the_tank() -> None:
