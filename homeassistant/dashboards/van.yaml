@@ -91,6 +91,23 @@ views:
             vertical: true
             grid_options:
               columns: 6
+          # Range band (#142): unknown until there's enough driving history.
+          - type: tile
+            entity: sensor.bigair_van_range_pessimistic
+            name: Range low
+            icon: mdi:arrow-collapse-down
+            color: blue
+            vertical: true
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.bigair_van_range_optimistic
+            name: Range high
+            icon: mdi:arrow-collapse-up
+            color: blue
+            vertical: true
+            grid_options:
+              columns: 6
           - type: markdown
             text_only: true
             content: >-

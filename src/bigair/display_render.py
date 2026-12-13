@@ -53,6 +53,8 @@ class GaugeState:
     gps_hdop: float | None = None
     gps_lat: float | None = None
     gps_lon: float | None = None
+    range_low_mi: float | None = None  # range band (#142); None until enough history
+    range_high_mi: float | None = None
 
 
 def gauge_from_dict(d: dict[str, Any]) -> GaugeState:
@@ -94,6 +96,8 @@ def gauge_from_dict(d: dict[str, Any]) -> GaugeState:
         gps_hdop=num("gps_hdop"),
         gps_lat=num("gps_lat"),
         gps_lon=num("gps_lon"),
+        range_low_mi=num("range_low_mi"),
+        range_high_mi=num("range_high_mi"),
     )
 
 
@@ -220,6 +224,15 @@ def _sparkline(
         draw.text((x1 + 8, y1 - 36), f"{min(values):.0f}", font=_font(36), fill=GREY)
 
 
+def range_band_text(state: GaugeState, now: datetime) -> str | None:
+    """'317-350': pessimistic to optimistic range; None when unknown or stale.
+
+    A plain hyphen: the panel font has no en dash."""
+    if state.range_low_mi is None or state.range_high_mi is None or is_stale(state, now):
+        return None
+    return f"{state.range_low_mi:.0f}-{state.range_high_mi:.0f}"
+
+
 def mpg_lines(state: GaugeState) -> tuple[str, str, str]:
     """(big number, its label, detail line) for the economy block."""
 
@@ -277,7 +290,14 @@ def render_gauge(
 
     # Range.
     rng = "--" if state.range_mi is None else f"{state.range_mi:.0f}"
-    draw.text((40, 265), f"{rng} mi range", font=_font(80), fill=BLACK)
+    if (band := range_band_text(state, now)) is None:
+        draw.text((40, 265), f"{rng} mi range", font=_font(80), fill=BLACK)
+    else:  # "342 mi" then "range" over the pessimistic-optimistic band (#142)
+        draw.text((40, 265), f"{rng} mi", font=_font(80), fill=BLACK)
+        x = 40 + draw.textlength(f"{rng} mi", font=_font(80)) + 22
+        font = fit_font(draw, band, max_width=610 - x, start=40)
+        draw.text((x, 268), "range", font=_font(36), fill=GREY)
+        draw.text((x, 306), band, font=font, fill=BLACK)
 
     # Economy block (right of the range): measured 150 mi average, then details.
     big, label, detail = mpg_lines(state)

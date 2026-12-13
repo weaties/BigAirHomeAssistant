@@ -124,6 +124,24 @@ integration across the downtime.
   previous full fill ÷ Σ pump gallons of every fill in that interval,
   partials included. It's written on the `fill_up` point.
 
+## Range band (#142, Decision #55)
+
+`range_band_mi` = (tank × p10, tank × p90) of measured driving mpg over windows
+as long as `range_mi`, clamped to 25–300 mi. The history is a separate 3,000 mi
+deque of 10 mi chunks, fed by the same measured steps as `mpg_rolling` (gap
+estimates excluded) and kept in the state file under `history`; an old snapshot
+without it restores empty. Rules:
+
+- **Unknown (`None`) until the closed chunks cover 3 windows.** Never a guess.
+- **The band always contains `range_mi`**: each end is widened to the centre
+  if the spread doesn't reach it (centre comes from the 150 mi rolling mpg).
+- Capping the window at 300 mi errs wide near full, because longer windows
+  vary less.
+- Like `range_mi`, it ignores heater fuel until #137.
+- `bigair seed-range-history` fills an **empty** history once from `van_raw`
+  (minutes with ≥ 40 OBD samples only). Stop the bigair service first: it owns
+  the state file. Worked examples: `tests/test_range_band.py`.
+
 ## Calibration against pump receipts
 
 **Status (2026-12-03, #130):** `5E` is VERIFIED from three full-to-full intervals

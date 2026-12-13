@@ -160,7 +160,7 @@
       "id": 3,
       "type": "stat",
       "title": "Range",
-      "description": "Miles left at the rolling mpg. Hidden while stale.",
+      "description": "Miles left at the rolling mpg, with the pessimistic and optimistic band from past driving mpg (#142; empty until enough history). Hidden while stale.",
       "datasource": {
         "type": "influxdb",
         "uid": "influx-van-raw"
@@ -180,7 +180,7 @@
           },
           "rawQuery": true,
           "resultFormat": "table",
-          "query": "SELECT last(\"range_mi\") AS \"Range\", last(\"stale\") AS \"stale\" FROM \"fuel\" WHERE time > now() - 30d"
+          "query": "SELECT last(\"range_low_mi\") AS \"Low\", last(\"range_mi\") AS \"Range\", last(\"range_high_mi\") AS \"High\", last(\"stale\") AS \"stale\" FROM \"fuel\" WHERE time > now() - 30d"
         }
       ],
       "fieldConfig": {
@@ -209,12 +209,12 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "/^Range$/",
+          "fields": "/^(Low|Range|High)$/",
           "values": false
         },
         "colorMode": "value",
         "graphMode": "none",
-        "textMode": "value",
+        "textMode": "value_and_name",
         "justifyMode": "center",
         "orientation": "auto",
         "wideLayout": true,

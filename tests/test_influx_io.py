@@ -141,6 +141,15 @@ def test_fuel_point() -> None:
     )
 
 
+def test_fuel_point_carries_the_range_band() -> None:
+    """#142: range_low_mi / range_high_mi, absent (not null) until there's a band."""
+    p = fuel_point(
+        TS, "fuel_rate", 21.0, 26.0, 0.0, 342.0, 16.3, None, None, range_band_mi=(317.4, 349.5)
+    )
+    line = to_line(p)
+    assert "range_low_mi=317.4," in line and "range_high_mi=349.5," in line
+
+
 def test_fuel_point_carries_the_stale_and_calibrating_flags() -> None:
     """Grafana's live panels hide a stale tank and label a calibrating one (#65)."""
     p = fuel_point(

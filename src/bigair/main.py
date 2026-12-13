@@ -648,6 +648,41 @@ def _planner(args: argparse.Namespace) -> int:
     return 0
 
 
+def _seed_range_history(args: argparse.Namespace) -> int:
+    """Fill the range band's empty history from Influx once (#142). Stop bigair first:
+    the running service owns the state file and would overwrite the seed."""
+    from loguru import logger
+
+    from bigair import influxql_io
+    from bigair.fuel_model import FuelModel, FuelModelConfig
+    from bigair.range_seed import FUEL_Q, SPEED_Q, minutes_from_influx, seed_steps
+    from bigair.state_file import read_state, write_state
+
+    token = os.environ.get("INFLUX_GRAFANA_TOKEN") or os.environ.get("INFLUX_BIGAIR_TOKEN", "")
+    base = os.environ.get("INFLUX_URL", "http://localhost:8086")
+    path = Path(args.state)
+    data = read_state(path)
+    if data is None:
+        logger.error("no fuel state at {}; nothing to seed", path)
+        return 1
+    model = FuelModel.from_snapshot(FuelModelConfig(), data)
+    if model.history_mi > 0:
+        logger.error("history already holds {:.0f} mi; not seeding", model.history_mi)
+        return 1
+    speed = influxql_io.query(token, "van_raw", SPEED_Q.format(days=args.days), base)
+    fuel = influxql_io.query(token, "van_raw", FUEL_Q.format(days=args.days), base)
+    steps = seed_steps(minutes_from_influx(speed, fuel))
+    model.seed_history(steps)
+    write_state(path, model.snapshot())
+    logger.info(
+        "seeded {:.0f} mi from {} minutes; band now {}",
+        model.history_mi,
+        len(steps),
+        model.range_band_mi,
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="bigair", description="Van telemetry services")
     parser.add_argument("--version", action="store_true", help="print version and exit")
@@ -694,6 +729,13 @@ def main(argv: list[str] | None = None) -> int:
         "--daily-limit", type=int, default=int(os.environ.get("PLANNER_DAILY_LIMIT", "20"))
     )
     pl.add_argument("--mqtt-host", default=os.environ.get("MQTT_HOST", "localhost"))
+    seed = sub.add_parser(
+        "seed-range-history", help="fill the range band's history from Influx once (#142)"
+    )
+    seed.add_argument("--days", type=int, default=60, help="how far back to read van_raw")
+    seed.add_argument(
+        "--state", default=os.environ.get("BIGAIR_STATE_FILE", "/data/fuel_state.json")
+    )
     args = parser.parse_args(argv)
     if args.version:
         from importlib.metadata import version
@@ -708,4 +750,6 @@ def main(argv: list[str] | None = None) -> int:
         return _fuel_plan(args)
     if args.command == "planner":
         return _planner(args)
+    if args.command == "seed-range-history":
+        return _seed_range_history(args)
     return 0

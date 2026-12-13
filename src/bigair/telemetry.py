@@ -35,7 +35,8 @@ van_raw:
 engine_load_pct, boost_kpa, fuel_rate_lph
 - vehicle (tag source): speed_mph, odometer_mi, battery_v
 - driver (tag source): throttle_pct, cruise_active, cruise_set_mph, brake_active
-- fuel (tag method): tank_gal, engine_used_gal, heater_used_gal, range_mi, mpg_rolling, \
+- fuel (tag method): tank_gal, engine_used_gal, heater_used_gal, range_mi, range_low_mi, \
+range_high_mi, mpg_rolling, \
 mpg_instant_30s, fuel_rate_gph, stale, calibrating
 - heater (tag method): running, power_level, pump_hz, fuel_gph, used_gal
 - electrical (tag device: bmv, mppt, dcdc; every 10 s): voltage_v, current_a, power_w, \

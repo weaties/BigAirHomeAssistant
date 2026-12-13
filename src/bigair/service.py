@@ -82,6 +82,14 @@ def _r(v: float | None) -> float | None:
     return None if v is None else round(v, 2)
 
 
+def _band(m: FuelModel | None) -> dict[str, float | None]:
+    """The range band's feed keys (#142); both None until there's enough history."""
+    band = None if m is None else m.range_band_mi
+    if band is None:
+        return {"range_low_mi": None, "range_high_mi": None}
+    return {"range_low_mi": round(band[0], 1), "range_high_mi": round(band[1], 1)}
+
+
 def _iso(ts: datetime | None) -> str | None:
     return None if ts is None else ts.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -307,6 +315,7 @@ class FuelService:
             self.is_stale(now),
             calibrating=not self.config.fuel_rate_verified,
             fill_pending=bool(self.prompter.pending_ids),
+            range_band_mi=m.range_band_mi if m else None,
         )
 
     def van_state(self, now: datetime) -> tuple[str, str]:
@@ -321,6 +330,7 @@ class FuelService:
             "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "tank_gal": None if m is None else round(m.tank_gal, 2),
             "range_mi": None if m is None else round(m.range_mi, 1),
+            **_band(m),
             "capacity_gal": self.config.capacity_gal,
             "stale": self.is_stale(now),
             "calibrating": not self.config.fuel_rate_verified,
@@ -370,6 +380,7 @@ class FuelService:
                     s.fuel_rate_gph if s else None,
                     stale=self.is_stale(now),
                     calibrating=not self.config.fuel_rate_verified,
+                    range_band_mi=m.range_band_mi,
                 )
             )
         if s is not None and (s.ignition or s.battery_v is not None):

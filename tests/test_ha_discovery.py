@@ -102,6 +102,8 @@ def test_fuel_state_payload_rounds_and_keeps_unknowns_null() -> None:
         "ts": "2026-06-01T15:00:00+00:00",
         "tank_gal": 39.95,
         "range_mi": 595.0,
+        "range_low_mi": None,
+        "range_high_mi": None,
         "mpg_rolling": 14.89,
         "mpg_instant_30s": None,
         "mpg_since_full": 13.2,
@@ -109,6 +111,22 @@ def test_fuel_state_payload_rounds_and_keeps_unknowns_null() -> None:
         "calibrating": False,
         "fill_pending": False,
     }
+
+
+def test_range_band_is_two_stale_gated_distance_sensors() -> None:
+    """#142: pessimistic and optimistic range, hidden like the range when stale."""
+    by_id = {c["object_id"]: c for c in _configs().values()}
+    for oid in ("range_low_mi", "range_high_mi"):
+        assert by_id[oid]["unit_of_measurement"] == "mi"
+        assert by_id[oid]["device_class"] == "distance"
+        assert len(by_id[oid]["availability"]) == 2  # online + not stale
+
+
+def test_fuel_state_payload_carries_the_range_band() -> None:
+    payload = json.loads(
+        fuel_state_payload(TS, 21.0, 342.0, 16.3, None, 14.4, False, range_band_mi=(317.44, 349.51))
+    )
+    assert (payload["range_low_mi"], payload["range_high_mi"]) == (317.0, 350.0)
 
 
 def test_calibrating_flag_is_a_binary_sensor() -> None:
