@@ -93,6 +93,12 @@ cp esphome/secrets.example.yaml esphome/secrets.yaml   # then edit: van Wi-Fi, P
 uvx esphome run esphome/m5dial.yaml --device /dev/cu.usbmodemXXXX
 ```
 
+**Broker address.** ESPHome's MQTT client resolves the broker with plain DNS, so
+`bigair-ha.local` fails (`DNS Resolve Error`), and the Pi runs no avahi anyway. Use
+the Pi's van-LAN IP (192.168.8.155 on 2026-12-13), and give the Pi a **DHCP
+reservation** on the GL.iNet router so it stays put. The Dial joins only `bigair`.
+The Pi isn't on the home network, and the router's NAT hides it from that side.
+
 The first flash is over USB-C. Later ones go over the air:
 `uvx esphome run esphome/m5dial.yaml --device bigair-dial.local`, or the Dial's IP
 address, since mDNS may not cross the van router. If the USB port doesn't show up,
