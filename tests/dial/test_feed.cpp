@@ -155,6 +155,49 @@ int main() {
   CHECK(fmt_energy(1234.0f, true) == "1.23 kWh");
   CHECK(fmt_energy(NAN, true) == "-- Wh");
 
+  // --- Dog aboard at a glance (#150) ---
+  {
+    FuelFeed l = live();
+    KennelFeed kf;
+    CHECK(dog_ring(kf, l, 1000) == DogRing::kUnknown);  // nothing heard yet
+    kf.kennel_arr.on_message(1000);
+    kf.kennel_arr.on_message(6000);
+    CHECK(dog_ring(kf, l, 6000) == DogRing::kOff);
+    kf.armed = true;
+    CHECK(dog_ring(kf, l, 6000) == DogRing::kArmed);
+    CHECK(dog_ring(kf, l, 30000) == DogRing::kUnknown);  // topic gone stale
+    l.bigair_online = false;
+    CHECK(dog_ring(kf, l, 6000) == DogRing::kUnknown);  // LWT
+
+    DogPrompt p;
+    CHECK(!p.on_ignition(0, DogRing::kOff, 1000));  // first message: engine already off
+    CHECK(!p.showing(DogRing::kOff, 1000));
+    CHECK(!p.on_ignition(1, DogRing::kOff, 2000));
+    CHECK(p.on_ignition(0, DogRing::kOff, 3000));  // on → off, dog off: prompt + chirp
+    CHECK(p.showing(DogRing::kOff, 3000));
+    CHECK(p.showing(DogRing::kOff, 62999));
+    CHECK(!p.showing(DogRing::kOff, 63000));  // a minute later it goes
+    CHECK(!p.on_ignition(0, DogRing::kOff, 64000));  // staying off doesn't restart it
+
+    p = DogPrompt();
+    p.on_ignition(1, DogRing::kOff, 1000);
+    p.on_ignition(0, DogRing::kOff, 2000);
+    CHECK(!p.showing(DogRing::kArmed, 3000));  // armed meanwhile: gone
+    p.dismiss();
+    CHECK(!p.showing(DogRing::kOff, 3000));
+
+    p = DogPrompt();
+    p.on_ignition(1, DogRing::kArmed, 1000);
+    CHECK(!p.on_ignition(0, DogRing::kArmed, 2000));  // already armed: no prompt
+    p = DogPrompt();
+    p.on_ignition(1, DogRing::kUnknown, 1000);
+    CHECK(!p.on_ignition(0, DogRing::kUnknown, 2000));  // unknown: don't nag on a guess
+    p = DogPrompt();
+    p.on_ignition(1, DogRing::kOff, 1000);
+    p.on_ignition(-1, DogRing::kOff, 2000);  // bigair restarted: ignition unknown
+    CHECK(p.on_ignition(0, DogRing::kOff, 3000));  // the real engine-off still counts
+  }
+
   if (failures == 0) std::printf("ok\n");
   return failures == 0 ? 0 : 1;
 }
