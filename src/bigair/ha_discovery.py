@@ -113,7 +113,9 @@ VAN_SENSORS = (
         state_topic=VAN_STATE_TOPIC,
     ),
 )
-VAN_KEYS = (*(s.object_id for s in VAN_SENSORS), "ignition")
+# sun_up: is it day at the van's last fix (#144)? It dims the M5 Dial at night;
+# HA gets no entity for it, and the position itself never goes on MQTT.
+VAN_KEYS = (*(s.object_id for s in VAN_SENSORS), "ignition", "sun_up")
 
 # House electrical from the Victron devices over BLE (#109). Keys match
 # ElectricalTracker.KEYS; a device that's gone quiet publishes null (unknown).

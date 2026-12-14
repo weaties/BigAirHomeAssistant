@@ -92,6 +92,25 @@ def sunset_utc(lat: float, lon: float, d: date, offset_min: int) -> datetime | N
     return t.replace(microsecond=0)
 
 
+def sun_up(lat: float, lon: float, now: datetime) -> bool:
+    """Is the sun above the horizon at ``now`` (UTC)? Dims the M5 Dial at night (#144).
+
+    Checks the UTC days either side too, because at western longitudes a local
+    evening's sunset falls on the next UTC date."""
+    for shift in (-1, 0, 1):
+        d = (now + timedelta(days=shift)).date()
+        cos_h, noon = _cos_hour_angle(lat, lon, d, 0)
+        if shift == 0 and not -1 <= cos_h <= 1:
+            return cos_h < -1  # midnight sun (< -1) or polar night (> 1)
+        if not -1 <= cos_h <= 1:
+            continue
+        half = 4 * math.degrees(math.acos(cos_h))
+        start = datetime(d.year, d.month, d.day, tzinfo=UTC)
+        if start + timedelta(minutes=noon - half) <= now < start + timedelta(minutes=noon + half):
+            return True
+    return False
+
+
 # --- the day's budget ---------------------------------------------------------------
 
 

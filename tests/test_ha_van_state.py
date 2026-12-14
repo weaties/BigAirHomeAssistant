@@ -82,7 +82,7 @@ def test_payload_keeps_only_the_van_keys_and_nulls() -> None:
         "gps_lat": 1.0,
     }
     payload = json.loads(van_state_payload(feed))
-    assert set(payload) == {*VAN_IDS, "ignition"}
+    assert set(payload) == {*VAN_IDS, "ignition", "sun_up"}
     assert payload["van_battery_v"] is None
     assert payload["gps_ts"] is None
     assert payload["trip_start"] == "2026-11-21T17:50:00Z"
