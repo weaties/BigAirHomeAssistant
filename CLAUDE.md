@@ -741,4 +741,12 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     "goes back to Fuel"). Kennel is one click clockwise and Fuel one click
     counter-clockwise: Range → Kennel → Battery → Energy → Trip → Economy → Fuel,
     wrapping. A short press and the 2-min idle return to Range.
+59. **2026-12-14 — Dog aboard at a glance: a ring, plus an engine-off prompt** (Dan's
+    choice, #150). A ring round the Dial's edge on every page: green armed, grey unknown
+    (the kennel topic isn't live, so a stale copy never reads as either), none off. The
+    risky moment is walking away from a parked van with the dog in it and Dog aboard
+    off. So when `ignition` goes on → off with Dog aboard known off, the Dial chirps
+    once and asks "Dog aboard? hold to arm" for 60 s. The Dial owns this (in
+    `bigair_feed.h`), because it's a prompt, not a decision: arming still goes through
+    bigair.
 

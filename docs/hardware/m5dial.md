@@ -58,7 +58,16 @@ without input it goes back to Range, so a glance finds it. Clockwise from Range:
 | Economy | rolling mpg (150 mi) | 30 s mpg, mpg since the last fill | |
 | Fuel | gallons in tank | to fill = 47 − tank | |
 
-Short press: silences a sounding kennel alarm, otherwise goes back to Range. A long
+Short press: silences a sounding kennel alarm, otherwise dismisses the Dog aboard
+prompt, otherwise goes back to Range.
+
+**Dog aboard at a glance (#150).** A ring round the screen edge on every page: green
+while Dog aboard is on, grey while unknown (the kennel topic isn't live), none while
+off. When the engine stops (bigair's `ignition` goes on → off) with Dog aboard known
+to be off, the Dial chirps once and shows **"Dog aboard? hold to arm"** for 60 s. A
+2 s hold on any page arms it; a short press dismisses it. Only an on → off change
+starts it, so a restart while parked never does. It relies on the WiCAN staying awake
+long enough to report the engine off, which it did on 2026-12-13. A long
 press only asks bigair (`bigair/trip/reset`, `bigair/kennel/armed`); a toast at the
 top confirms that the Dial sent it. Dog aboard toggles only while the kennel topic is
 live, so a stale copy can't flip it the wrong way.
@@ -168,4 +177,11 @@ VERIFIED here and in the YAML:
 - [ ] Alarm drill: arm, then warm the sensor in a hand or a pocket to ≥ 80 °F. The red
   banner shows, the buzzer chirps, a press silences it, and the phone gets the
   critical push, which clears once it cools to 78 °F.
+
+### Dog aboard ring and prompt (#150)
+
+- [x] Ring green while armed, gone when off, on every page; the hold hints moved up
+  clear of it. 2026-12-14.
+- [ ] Engine-off prompt: park with Dog aboard off. One chirp and the prompt appear;
+  a hold arms it (the ring turns green); on another stop, a short press dismisses it.
 
