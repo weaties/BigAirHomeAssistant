@@ -737,4 +737,8 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     and `bigair/kennel/armed`. A reset trip still restarts after a 30-min park. Every
     topic the Dial reads gets #56's two-arrivals freshness rule. No Influx change: the
     alarm isn't recorded as history.
+58. **2026-12-14 — The Dial's home page is Range** (Dan's request, #148; amends #56's
+    "goes back to Fuel"). Kennel is one click clockwise and Fuel one click
+    counter-clockwise: Range → Kennel → Battery → Energy → Trip → Economy → Fuel,
+    wrapping. A short press and the 2-min idle return to Range.
 

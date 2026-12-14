@@ -44,20 +44,21 @@ Whichever is used, measure the draw in the van and record it here.
 
 ## What it shows
 
-The knob pages between seven screens, and wraps. After 2 min without input it goes
-back to Fuel, so a glance finds the tank.
+The knob pages between seven screens, and wraps. **Range is the home page** (#148):
+one click clockwise is Kennel, one click counter-clockwise is Fuel. After 2 min
+without input it goes back to Range, so a glance finds it. Clockwise from Range:
 
 | Screen | Big number | Below | Long press (2 s) |
 |---|---|---|---|
-| Fuel | gallons in tank | to fill = 47 − tank | |
-| Range | range, mi | band (pessimistic–optimistic, #142) | |
-| Economy | rolling mpg (150 mi) | 30 s mpg, mpg since the last fill | |
-| Trip (#146) | trip miles | trip gallons, trip mpg | **reset the trip** |
+| Range (home) | range, mi | band (pessimistic–optimistic, #142) | |
+| Kennel | kennel °F | humidity, Dog aboard | **toggle Dog aboard** |
 | Battery | house state of charge, % | net watts (+ charging), time to go | |
 | Energy | Solar / Loads / Alt Wh today | | |
-| Kennel | kennel °F | humidity, Dog aboard | **toggle Dog aboard** |
+| Trip (#146) | trip miles | trip gallons, trip mpg | **reset the trip** |
+| Economy | rolling mpg (150 mi) | 30 s mpg, mpg since the last fill | |
+| Fuel | gallons in tank | to fill = 47 − tank | |
 
-Short press: silences a sounding kennel alarm, otherwise goes back to Fuel. A long
+Short press: silences a sounding kennel alarm, otherwise goes back to Range. A long
 press only asks bigair (`bigair/trip/reset`, `bigair/kennel/armed`); a toast at the
 top confirms that the Dial sent it. Dog aboard toggles only while the kennel topic is
 live, so a stale copy can't flip it the wrong way.
