@@ -60,13 +60,13 @@ mqtt:
   discovery: false  # nothing to put in HA; keeps #27's no-clutter rule
   topic_prefix: bigair-dial
   on_connect:
-    - lambda: id(feed).mqtt_connected = true;
+    - lambda: bigair::feed.mqtt_connected = true;
   on_disconnect:
-    - lambda: id(feed).on_disconnect();
+    - lambda: bigair::feed.on_disconnect();
   on_message:
     - topic: bigair/status
       then:
-        - lambda: id(feed).bigair_online = (x == "online");
+        - lambda: bigair::feed.bigair_online = (x == "online");
   on_json_message:
     - topic: bigair/fuel/state
       then:
@@ -74,7 +74,7 @@ mqtt:
             auto num = [&](const char *k) -> float {
               return x[k].is<float>() ? x[k].as<float>() : NAN;
             };
-            auto &f = id(feed);
+            auto &f = bigair::feed;
             f.tank_gal = num("tank_gal");
             f.range_mi = num("range_mi");
             f.range_low_mi = num("range_low_mi");
@@ -96,8 +96,6 @@ mqtt:
             }
 
 globals:
-  - id: feed
-    type: bigair::FuelFeed
   - id: sun_up
     type: int
     initial_value: "-1"  # unknown → day brightness
@@ -195,31 +193,31 @@ interval:
     then:
       - lvgl.label.update:
           id: status_label
-          text: !lambda return bigair::status_text(id(feed).status(millis()));
+          text: !lambda return std::string(bigair::status_text(bigair::feed.status(millis())));
       - lvgl.label.update:
           id: tank_value
-          text: !lambda return bigair::fmt(id(feed).tank_gal, 1, id(feed).fresh(millis()));
+          text: !lambda return bigair::fmt(bigair::feed.tank_gal, 1, bigair::feed.fresh(millis()));
       - lvgl.label.update:
           id: to_fill_value
           text: !lambda |-
-            auto &f = id(feed);
+            auto &f = bigair::feed;
             return "to fill " + bigair::fmt(bigair::to_fill_gal(${tank_capacity_gal}, f.tank_gal), 1,
                                             f.fresh(millis())) + " gal";
       - lvgl.label.update:
           id: range_value
-          text: !lambda return bigair::fmt(id(feed).range_mi, 0, id(feed).fresh(millis()));
+          text: !lambda return bigair::fmt(bigair::feed.range_mi, 0, bigair::feed.fresh(millis()));
       - lvgl.label.update:
           id: band_value
           text: !lambda |-
-            auto &f = id(feed);
+            auto &f = bigair::feed;
             return bigair::fmt_band(f.range_low_mi, f.range_high_mi, f.fresh(millis()));
       - lvgl.label.update:
           id: mpg_value
-          text: !lambda return bigair::fmt(id(feed).mpg_rolling, 1, id(feed).fresh(millis()));
+          text: !lambda return bigair::fmt(bigair::feed.mpg_rolling, 1, bigair::feed.fresh(millis()));
       - lvgl.label.update:
           id: mpg_detail
           text: !lambda |-
-            auto &f = id(feed);
+            auto &f = bigair::feed;
             bool ok = f.fresh(millis());
             return "30 s " + bigair::fmt(f.mpg_instant_30s, 1, ok) + "  fill " +
                    bigair::fmt(f.mpg_since_full, 1, ok);

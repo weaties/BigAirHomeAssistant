@@ -95,4 +95,8 @@ inline std::string fmt_band(float low, float high, bool show) {
   return fmt(low, 0, true) + "-" + fmt(high, 0, true) + " mi";
 }
 
+// The Dial's one feed. Defined here, not as an ESPHome `globals:` entry, because
+// ESPHome declares globals before it includes this header.
+inline FuelFeed feed;
+
 }  // namespace bigair
