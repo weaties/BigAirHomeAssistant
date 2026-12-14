@@ -80,7 +80,7 @@ jobs:
         run: uv sync
 
       - name: yamllint
-        run: uv run yamllint homeassistant grafana deploy .github
+        run: uv run yamllint homeassistant grafana deploy .github esphome
 
       - name: shellcheck
         run: uvx --from shellcheck-py shellcheck -x deploy/*.sh
@@ -89,3 +89,8 @@ jobs:
         run: |
           cp deploy/.env.example deploy/.env
           docker compose -f deploy/docker-compose.yml config -q
+
+      - name: "ESPHome config validation (M5 Dial, #144)"
+        run: |
+          cp esphome/secrets.example.yaml esphome/secrets.yaml
+          uvx esphome==2026.11.3 config esphome/m5dial.yaml > /dev/null

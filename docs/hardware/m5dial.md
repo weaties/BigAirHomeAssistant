@@ -1,0 +1,113 @@
+# M5Stack Dial: second dash display (#144)
+
+A round 240×240 display on the dash beside the stock gauge. The stock gauge
+already follows bigair's tank (#139), so the Dial shows the numbers it can't:
+gallons in the tank, gallons to fill, range with its band, and mpg. It runs
+ESPHome (`esphome/m5dial.yaml`) as a thin MQTT client of bigair (Decision #56).
+
+## Hardware
+
+**M5Stack Dial v1.1**: Stamp-S3A (ESP32-S3, 8 MB flash, no PSRAM), 1.28" GC9A01
+LCD, FT3267 touch, rotary encoder, under-screen button, buzzer, WS1850S RFID,
+BM8563 RTC. Only the LCD, encoder, button and power-hold pin are used.
+
+| Function | GPIO | Source |
+|---|---|---|
+| LCD DC/RS, MOSI, SCK, CS, RESET, BL | G4, G5, G6, G7, G8, G9 | M5Stack docs pin map (v1.1 page) |
+| Encoder A / B | G41 / G40 | M5Stack docs pin map |
+| Power hold | G46 | M5Stack docs ("HOLD (GPIO46)") and M5Unified `POWER_HOLD` |
+| Button | G42 | **UNVERIFIED**: not in M5Stack's docs; community configs use it |
+
+## Power: UNVERIFIED, not yet chosen
+
+From M5Stack's v1.1 page (docs.m5stack.com/en/core/M5Dial V1.1), checked
+2026-12-13:
+
+- "Wide Voltage Input Range | DC 6 ~ 36V" on a green 2-pin terminal, "Model
+  KF2EDGV-2.54-2P, straight pin design, 2.54mm pitch (2Pin)". The mating plug is
+  in the box.
+- USB-C at 5 V. Operating "USB supply: DC 5V@88.19mA", about 0.45 W. That's the
+  vendor's figure, not measured in the van.
+- Battery socket MX1.25-2P. No battery is listed in the box.
+
+The two options:
+
+1. **House 12 V into the 6–36 V terminal**, through its own fuse (1 A) from the
+   DC panel. It's always on like the Pi (Decision #21), which is about 0.9 Ah/day
+   at the vendor's figure. Don't feed it from raw ignition or alternator wiring:
+   a 12 V vehicle bus can spike near the 36 V limit on a load dump. Mind the
+   polarity: the docs don't say whether the input is reverse-protected.
+2. **USB-C from a 12 V USB socket** near the mount. It's simplest, and the socket's
+   converter takes the vehicle-bus stress.
+
+Whichever is used, measure the draw in the van and record it here.
+
+## What it shows
+
+The knob pages between three screens. After 2 min without input it goes back to
+Fuel, so a glance finds the tank. Pressing the button returns to Fuel at once.
+
+| Screen | Big number | Below |
+|---|---|---|
+| Fuel | gallons in tank | to fill = 47 − tank |
+| Range | range, mi | band (pessimistic–optimistic, #142) |
+| Economy | rolling mpg (150 mi) | 30 s mpg, mpg since the last fill |
+
+A status line on every screen shows OFFLINE, STALE, NO FUEL DATA or FILL PENDING.
+FILL PENDING is display only: the answer stays on the phone, because a confirm
+needs gallons pumped (`fill_input.py`), and those calibrate 5E.
+
+## Feed and freshness
+
+| Topic | Use |
+|---|---|
+| `bigair/fuel/state` | Retained JSON, every 5 s: `tank_gal`, `range_mi`, `range_low_mi`, `range_high_mi`, `mpg_rolling` (null below 50 mi measured), `mpg_instant_30s`, `mpg_since_full`, `stale`, `fill_pending` |
+| `bigair/status` | `online`, or the LWT `offline` (retained) |
+| `bigair/van/state` | `sun_up`: is it day at the last GPS fix? Null without a fix, which reads as day. |
+
+A number is shown only when **all** of these hold (`esphome/m5dial/bigair_feed.h`,
+tested by `tests/dial/test_feed.cpp`):
+
+- MQTT is connected and bigair is `online`;
+- bigair says `stale: false`;
+- the message *before* the latest one arrived within 15 s.
+
+The last rule is there because the retained copy outlives bigair. On every
+(re)connect the Dial gets that copy at once, so one message proves nothing. With
+two messages, a dead feed shows `--` within 15 s, and a live one shows numbers
+about 5 s after boot. The payload's `ts` isn't used: it's the last OBD sample's
+time, and it stays old while parked.
+
+## Night dimming
+
+bigair works out `sun_up` from its last GPS fix (`day_plan.sun_up`, NOAA
+equations), so the Dial needs no clock or position, and the position stays off
+MQTT. At night the backlight drops to 20 %. Turning the knob or pressing the
+button raises it to 70 % for 30 s. All three levels are substitutions at the top
+of the YAML.
+
+## Bring-up
+
+```bash
+cp esphome/secrets.example.yaml esphome/secrets.yaml   # then edit: van Wi-Fi, Pi address
+uvx esphome run esphome/m5dial.yaml --device /dev/cu.usbmodemXXXX
+```
+
+The first flash is over USB-C. Later ones go over the air:
+`uvx esphome run esphome/m5dial.yaml --device bigair-dial.local`, or the Dial's IP
+address, since mDNS may not cross the van router. If the USB port doesn't show up,
+hold the Stamp's G0 button while plugging in, which enters download mode.
+
+Check and record each item (date, ESPHome version) and turn its UNVERIFIED into
+VERIFIED here and in the YAML:
+
+- [ ] Background is black. If it's white, flip `lcd_invert`.
+- [ ] Status text is amber. If it's blue, flip `lcd_color_order`.
+- [ ] Clockwise goes Fuel → Range → Economy. If it's reversed, swap `pin_a` and
+  `pin_b`. One detent should be one page.
+- [ ] Button press returns to Fuel (`button_pin` G42).
+- [ ] Stop bigair (`docker compose stop bigair`): OFFLINE at once (LWT), numbers `--`.
+- [ ] Block bigair without the LWT (e.g. `docker pause`): `--` + STALE within 15 s.
+- [ ] Reboot the Dial while bigair is down: it never shows a number.
+- [ ] After sunset the backlight dims, and the knob brightens it for 30 s.
+- [ ] Power wired, draw measured.
