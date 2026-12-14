@@ -9,7 +9,11 @@
 # Knob, clockwise from the home page (wraps): Range → Kennel → Battery → Energy →
 # Trip → Economy → Fuel, so Kennel is one click right of Range and Fuel one click
 # left (#148). After 2 min without input it goes back to Range, the home page.
-# Short press: silence a sounding kennel alarm, else back to Range.
+# Short press: silence a sounding kennel alarm, else dismiss the Dog aboard prompt,
+# else back to Range.
+# Ring round the edge on every page: green while Dog aboard is on, grey while
+# unknown, none while off. Engine off with Dog aboard off: "Dog aboard? hold to
+# arm" for 60 s with one chirp; a hold anywhere arms it (#150).
 # Long press (2 s): on Trip, reset the trip; on Kennel, toggle Dog aboard.
 #
 # Pins come from M5Stack's docs (docs.m5stack.com/en/core/M5Dial V1.1 pin map) and
@@ -110,6 +114,13 @@ mqtt:
             t.trip_gal = num("trip_gal");
             t.trip_mpg = num("trip_mpg");
             t.arr.on_message(millis());
+            // Engine off with Dog aboard known off: prompt once, with a chirp (#150).
+            int ign = x["ignition"].is<bool>() ? (x["ignition"].as<bool>() ? 1 : 0) : -1;
+            auto ring = bigair::dog_ring(bigair::kennel, bigair::feed, millis());
+            if (bigair::dog_prompt.on_ignition(ign, ring, millis())) {
+              id(buzzer).play("dog:d=8,o=6,b=200:g,c7");
+              id(wake).execute();
+            }
             int s = x["sun_up"].is<bool>() ? (x["sun_up"].as<bool>() ? 1 : 0) : -1;
             if (s != id(sun_up)) {
               id(sun_up) = s;
@@ -170,6 +181,7 @@ output:
     pin: ${buzzer_pin}
 
 rtttl:
+  id: buzzer
   output: buzzer_pwm
   gain: 0.8
 
@@ -242,7 +254,8 @@ binary_sensor:
         input: true
         pullup: true
     on_multi_click:
-      # Short press: silence a sounding kennel alarm, otherwise back to Range (home).
+      # Short press: silence a sounding kennel alarm, else dismiss the Dog aboard prompt,
+      # else back to Range (home).
       - timing:
           - ON for at most 1s
           - OFF for at least 0.1s
@@ -258,7 +271,15 @@ binary_sensor:
                     id: toast
                     msg: "Silenced"
               else:
-                - lvgl.page.show: range_page
+                - if:
+                    condition:
+                      lambda: |-
+                        auto ring = bigair::dog_ring(bigair::kennel, bigair::feed, millis());
+                        return bigair::dog_prompt.showing(ring, millis());
+                    then:
+                      - lambda: bigair::dog_prompt.dismiss();
+                    else:
+                      - lvgl.page.show: range_page
       # Long press: the page's action. bigair decides what happens; the Dial only asks.
       - timing:
           - ON for at least 2s
@@ -266,35 +287,50 @@ binary_sensor:
           - script.execute: wake
           - script.execute: go_home_later
           - if:
+              # The engine-off prompt is showing: a hold arms Dog aboard from any page.
               condition:
-                lvgl.page.is_showing: trip_page
+                lambda: |-
+                  auto ring = bigair::dog_ring(bigair::kennel, bigair::feed, millis());
+                  return bigair::dog_prompt.showing(ring, millis());
               then:
+                - lambda: bigair::dog_prompt.dismiss();
                 - mqtt.publish:
-                    topic: bigair/trip/reset
-                    payload: reset
+                    topic: bigair/kennel/armed
+                    payload: "on"
                 - script.execute:
                     id: toast
-                    msg: "Trip reset"
-          - if:
-              condition:
-                lvgl.page.is_showing: kennel_page
-              then:
+                    msg: "Dog aboard ON"
+              else:
                 - if:
-                    # Toggle only from a known state, so a stale copy can't flip it wrongly.
                     condition:
-                      lambda: |-
-                        return bigair::live(bigair::feed, bigair::kennel.kennel_arr, millis());
+                      lvgl.page.is_showing: trip_page
                     then:
                       - mqtt.publish:
-                          topic: bigair/kennel/armed
-                          payload: !lambda 'return bigair::kennel.armed ? "off" : "on";'
+                          topic: bigair/trip/reset
+                          payload: reset
                       - script.execute:
                           id: toast
-                          msg: !lambda 'return bigair::kennel.armed ? "Dog aboard OFF" : "Dog aboard ON";'
-                    else:
-                      - script.execute:
-                          id: toast
-                          msg: "No kennel data"
+                          msg: "Trip reset"
+                - if:
+                    condition:
+                      lvgl.page.is_showing: kennel_page
+                    then:
+                      - if:
+                          # Toggle only from a known state, so a stale copy can't flip it wrongly.
+                          condition:
+                            lambda: |-
+                              return bigair::live(bigair::feed, bigair::kennel.kennel_arr, millis());
+                          then:
+                            - mqtt.publish:
+                                topic: bigair/kennel/armed
+                                payload: !lambda 'return bigair::kennel.armed ? "off" : "on";'
+                            - script.execute:
+                                id: toast
+                                msg: !lambda 'return bigair::kennel.armed ? "Dog aboard OFF" : "Dog aboard ON";'
+                          else:
+                            - script.execute:
+                                id: toast
+                                msg: "No kennel data"
 
 spi:
   clk_pin: GPIO6
@@ -400,6 +436,19 @@ interval:
             std::string hum = bigair::fmt(k.humidity_pct, 0, bigair::live(bigair::feed, k.climate_arr, now)) + "%";
             if (!bigair::live(bigair::feed, k.kennel_arr, now)) return hum + "  dog --";
             return hum + (k.armed ? "  dog aboard" : "  no dog");
+      # Dog aboard ring (#150): green armed, grey unknown, hidden off.
+      - lambda: |-
+          uint32_t now = millis();
+          auto ring = bigair::dog_ring(bigair::kennel, bigair::feed, now);
+          if (ring == bigair::DogRing::kOff) {
+            lv_obj_add_flag(id(dog_ring), LV_OBJ_FLAG_HIDDEN);
+          } else {
+            uint32_t c = ring == bigair::DogRing::kArmed ? 0x43A047 : 0x616161;
+            lv_obj_set_style_border_color(id(dog_ring), lv_color_hex(c), LV_PART_MAIN);
+            lv_obj_clear_flag(id(dog_ring), LV_OBJ_FLAG_HIDDEN);
+          }
+          if (bigair::dog_prompt.showing(ring, now)) lv_obj_clear_flag(id(dog_prompt_label), LV_OBJ_FLAG_HIDDEN);
+          else lv_obj_add_flag(id(dog_prompt_label), LV_OBJ_FLAG_HIDDEN);
       # Kennel alarm banner on every page, over everything.
       - lvgl.label.update:
           id: alarm_banner
@@ -442,6 +491,32 @@ lvgl:
       border_width: 0
   top_layer:
     widgets:
+      # Dog aboard ring round the bezel (#150); listed first so it's drawn underneath.
+      - obj:
+          id: dog_ring
+          align: CENTER
+          width: 240
+          height: 240
+          radius: 120
+          bg_opa: TRANSP
+          border_width: 7
+          border_color: 0x43A047
+          clickable: false
+          hidden: true
+      - label:
+          id: dog_prompt_label
+          align: CENTER
+          width: 200
+          text: "Dog aboard?\nhold to arm"
+          text_align: CENTER
+          text_font: montserrat_24
+          text_color: 0x000000
+          bg_color: 0xFFB000
+          bg_opa: COVER
+          pad_top: 8
+          pad_bottom: 8
+          radius: 10
+          hidden: true
       - label:
           id: status_label
           align: CENTER
@@ -490,7 +565,7 @@ lvgl:
         - label: {align: CENTER, y: -66, text: "KENNEL °F", styles: title}
         - label: {id: kennel_value, align: CENTER, y: -14, text: "--", styles: big}
         - label: {id: kennel_detail, align: CENTER, y: 38, text: "--%  dog --", styles: sub}
-        - label: {align: CENTER, y: 98, text: "hold: dog aboard", styles: hint}
+        - label: {align: CENTER, y: 58, text: "hold: dog aboard", styles: hint}
     - id: battery_page
       bg_color: 0x000000
       widgets:
@@ -510,7 +585,7 @@ lvgl:
         - label: {align: CENTER, y: -66, text: "TRIP mi", styles: title}
         - label: {id: trip_value, align: CENTER, y: -14, text: "--", styles: big}
         - label: {id: trip_detail, align: CENTER, y: 38, text: "-- gal  -- mpg", styles: sub}
-        - label: {align: CENTER, y: 98, text: "hold: reset", styles: hint}
+        - label: {align: CENTER, y: 58, text: "hold: reset", styles: hint}
     - id: economy_page
       bg_color: 0x000000
       widgets:

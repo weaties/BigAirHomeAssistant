@@ -196,11 +196,49 @@ inline std::string fmt_energy(float wh, bool show) {
   return fmt(wh / 1000.0f, 2, true) + " kWh";
 }
 
+// --- Dog aboard at a glance (#150) ---------------------------------------------
+
+// The ring round the screen edge: green armed, grey unknown, none off. Unknown
+// whenever the kennel topic isn't live, so a stale copy never reads as either.
+enum class DogRing { kOff, kArmed, kUnknown };
+
+inline DogRing dog_ring(const KennelFeed &k, const FuelFeed &link, uint32_t now) {
+  if (!live(link, k.kennel_arr, now)) return DogRing::kUnknown;
+  return k.armed ? DogRing::kArmed : DogRing::kOff;
+}
+
+// "Dog aboard? hold to arm" for a minute after the engine stops with Dog aboard
+// known to be off: the moment a dog could be left in the van unwatched.
+constexpr uint32_t kPromptMs = 60000;
+
+struct DogPrompt {
+  int last_ignition = -1;  // bigair/van/state ignition: 1 on, 0 off, -1 unknown
+  bool active = false;
+  uint32_t start_ms = 0;
+
+  // Every van/state message. True when the prompt starts (the caller chirps once).
+  // Only an on → off change starts it: a restart while parked never does.
+  bool on_ignition(int ignition, DogRing ring, uint32_t now) {
+    bool start = last_ignition == 1 && ignition == 0 && ring == DogRing::kOff;
+    if (ignition != -1) last_ignition = ignition;
+    if (start) {
+      active = true;
+      start_ms = now;
+    }
+    return start;
+  }
+  bool showing(DogRing ring, uint32_t now) const {
+    return active && now - start_ms < kPromptMs && ring == DogRing::kOff;
+  }
+  void dismiss() { active = false; }
+};
+
 // The Dial's one feed. Defined here, not as an ESPHome `globals:` entry, because
 // ESPHome declares globals before it includes this header.
 inline FuelFeed feed;
 inline TripFeed trip;
 inline PowerFeed power;
 inline KennelFeed kennel;
+inline DogPrompt dog_prompt;
 
 }  // namespace bigair
