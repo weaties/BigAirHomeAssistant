@@ -74,6 +74,8 @@ it is referenced, so the rule stands without the skill.
 
 \* gpsd and chrony run on the Pi host, not in Docker (Decision #28). The dash
 display fetches a pre-rendered frame from bigair over the van Wi-Fi (Decision #29).
+A second dash display, an M5Stack Dial on ESPHome, subscribes to bigair's MQTT
+topics directly (Decision #56).
 
 Principles:
 
@@ -112,7 +114,7 @@ Principles:
 | Storage | InfluxDB 2.7, queried with **InfluxQL** via DBRP mapping (no Flux) |
 | Dashboards | Grafana, provisioned from `grafana/provisioning/` |
 | Home automation | Home Assistant Container, YAML packages in `homeassistant/packages/` |
-| Embedded | ESPHome for future sensor nodes (heater, loads); the dash display runs the eink-screen firmware (`~/src/eink-screen`, PlatformIO + epdiy) |
+| Embedded | ESPHome for the M5 Dial (`esphome/m5dial.yaml`, #144) and future sensor nodes (heater, loads); the dash display runs the eink-screen firmware (`~/src/eink-screen`, PlatformIO + epdiy) |
 | GPS | `gpsd` on the Pi host (Debian package), reading the Bluetooth GPS via `/dev/rfcomm0` (Decision #28) |
 | Lint / format / types | `ruff` (line length 100), `mypy --strict`, `yamllint` |
 | Testing | `pytest`, `pytest-asyncio`, `pytest-cov` |
@@ -161,6 +163,7 @@ grafana/provisioning/  # datasources/ and dashboards/*.json
 deploy/              # docker-compose.yml, bootstrap.sh (Pi setup), host/ (systemd + gpsd config), mosquitto.conf, .env.example
                      #   mac/: planner copy + HA/Grafana relays on a Mac over Tailscale (#105)
                      #   backup.sh: nightly restic snapshot; the Mac pulls it (#111, docs/backup.md)
+esphome/             # m5dial.yaml (second dash display, #144) + m5dial/bigair_feed.h (tested logic)
 docs/                # pid-register.md, carplay.md, hardware notes; docs/archive/ dated
 .claude/skills/      # domain skills (see Claude Code specifics)
 ```
@@ -171,7 +174,8 @@ docs/                # pid-register.md, carplay.md, hardware notes; docs/archive
 uv sync                                         # install deps (run first)
 uv run pytest                                   # all tests + coverage
 uv run ruff check . && uv run ruff format --check . && uv run mypy src/
-uv run yamllint homeassistant grafana deploy .github   # config lint
+uv run yamllint homeassistant grafana deploy .github esphome   # config lint
+uvx esphome config esphome/m5dial.yaml          # validate the M5 Dial (copy secrets.example.yaml first)
 uv run bigair display --port 8090               # dash gauge server (preview: /api/display.png)
 uv run bigair fuel-plan trip.json --tank-gal 40 --mpg 15   # fuel stops per reserve depth (docs/fuel-plan.md)
 uv run bigair planner --port 8092                # trip planner page: fuel stops + weather on a map
@@ -704,3 +708,19 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     because it includes idle and heater fuel; like the centre range, the band ignores
     heater fuel until #137. `bigair seed-range-history` fills an empty history once from
     Influx, run with the bigair service stopped.
+56. **2026-12-13 — A second dash display: an M5Stack Dial on ESPHome over MQTT** (Dan's
+    request, #144). The stock gauge already follows bigair's tank (#139), so the Dial
+    shows no needle. Its knob pages Fuel (tank, to fill), Range (range and band, #142)
+    and Economy (rolling, 30 s, since-fill mpg), and it goes back to Fuel after 2 min.
+    ESPHome + LVGL subscribe to `bigair/fuel/state` and `bigair/status` with no HA API
+    (#23), so it works while HA is down. FILL PENDING is display only (Dan's choice):
+    a confirm needs gallons pumped, so the answer stays on the phone. **Freshness is
+    judged by arrival, not payload:** the retained copy outlives bigair, so a number
+    shows only while the message before the latest arrived within 15 s (plus bigair
+    `online` and not `stale`). That logic is `esphome/m5dial/bigair_feed.h`, tested in
+    C++ from pytest. Night dimming comes from a `sun_up` flag that bigair computes from
+    its last GPS fix, so position stays off MQTT. `mpg_rolling` on the fuel topic is now
+    null until measured (≥ 50 mi), matching the gauge feed, so neither HA nor the Dial
+    shows the 15 mpg prior as data. Power (6–36 V terminal or USB-C) is undecided. It,
+    the button GPIO and the panel colour settings stay UNVERIFIED until bring-up
+    (`docs/hardware/m5dial.md`).

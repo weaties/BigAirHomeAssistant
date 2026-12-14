@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from loguru import logger
 
+from bigair.day_plan import sun_up
 from bigair.fill_detect import FillDetector, FillDetectorConfig
 from bigair.fill_input import FillDecision, FillInput, parse_response
 from bigair.fill_prompt import FillPrompter
@@ -309,7 +310,8 @@ class FuelService:
             m.state.ts if m else now,
             m.tank_gal if m else None,
             m.range_mi if m else None,
-            m.mpg_rolling if m else None,
+            # Below 50 mi it's the prior, not data (#144: the Dial reads this topic).
+            m.mpg_rolling if m is not None and m.mpg_rolling_measured else None,
             m.mpg_instant_30s if m else None,
             m.mpg_since_full if m else None,
             self.is_stale(now),
@@ -354,6 +356,9 @@ class FuelService:
             "gps_hdop": f.hdop if f else None,
             "gps_lat": f.lat if f else None,
             "gps_lon": f.lon if f else None,
+            # Night dimming for the M5 Dial (#144): from the last fix, however old, since
+            # the sun barely moves over a day's drive. Unknown without any fix.
+            "sun_up": sun_up(f.lat, f.lon, now) if f else None,
         }
 
     def _fresh_battery_v(self, now: datetime) -> float | None:

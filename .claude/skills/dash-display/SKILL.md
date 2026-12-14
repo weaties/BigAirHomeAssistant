@@ -9,6 +9,16 @@ The stock gauge doesn't know about the 47-gal tank, and CarPlay can't show
 sensors (`docs/carplay.md`). This is the in-cab fuel readout (CLAUDE.md
 Decision #29).
 
+## The second display: M5Stack Dial (#144)
+
+A separate device with a separate path. The round Dial runs ESPHome
+(`esphome/m5dial.yaml`) and reads `bigair/fuel/state`, `bigair/status` and
+`bigair/van/state` (`sun_up`) straight from MQTT. It doesn't use this display
+server. Its rule for showing a number (two arrivals within 15 s, bigair online, not
+stale) is `esphome/m5dial/bigair_feed.h`, tested by `tests/dial/test_feed.cpp`.
+Changing its layout means a reflash (OTA). Bring-up and UNVERIFIED items:
+`docs/hardware/m5dial.md`. Keys renamed on the fuel topic break the Dial too.
+
 ## The pieces
 
 ```
