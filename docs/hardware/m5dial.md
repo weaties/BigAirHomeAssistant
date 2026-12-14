@@ -14,9 +14,9 @@ BM8563 RTC. Only the LCD, encoder, button and power-hold pin are used.
 | Function | GPIO | Source |
 |---|---|---|
 | LCD DC/RS, MOSI, SCK, CS, RESET, BL | G4, G5, G6, G7, G8, G9 | M5Stack docs pin map (v1.1 page) |
-| Encoder A / B | G41 / G40 | M5Stack docs pin map |
+| Encoder A / B | G41 / G40 in the docs; the YAML swaps them | With the docs' order, clockwise went backwards (2026-12-13) |
 | Power hold | G46 | M5Stack docs ("HOLD (GPIO46)") and M5Unified `POWER_HOLD` |
-| Button | G42 | **UNVERIFIED**: not in M5Stack's docs; community configs use it |
+| Button | G42 | Not in M5Stack's docs; **VERIFIED** on the Dial 2026-12-13 |
 
 ## Power: UNVERIFIED, not yet chosen
 
@@ -107,11 +107,12 @@ hold the Stamp's G0 button while plugging in, which enters download mode.
 Check and record each item (date, ESPHome version) and turn its UNVERIFIED into
 VERIFIED here and in the YAML:
 
-- [ ] Background is black. If it's white, flip `lcd_invert`.
-- [ ] Status text is amber. If it's blue, flip `lcd_color_order`.
-- [ ] Clockwise goes Fuel → Range → Economy. If it's reversed, swap `pin_a` and
-  `pin_b`. One detent should be one page.
-- [ ] Button press returns to Fuel (`button_pin` G42).
+- [x] Background is black (`lcd_invert: true`). 2026-12-13.
+- [x] Status text is amber (`bgr`). 2026-12-13.
+- [x] Clockwise goes Fuel → Range → Economy, one page per detent, after swapping
+  the docs' pins. 2026-12-13.
+- [x] Button press returns to Fuel (`button_pin` G42). 2026-12-13.
+- [x] Live numbers match `bigair/fuel/state` (20.15 gal, 320 mi, 295–334 band, 15.87 / 14.37 mpg). 2026-12-13, on the bench on van Wi-Fi.
 - [ ] Stop bigair (`docker compose stop bigair`): OFFLINE at once (LWT), numbers `--`.
 - [ ] Block bigair without the LWT (e.g. `docker pause`): `--` + STALE within 15 s.
 - [ ] Reboot the Dial while bigair is down: it never shows a number.

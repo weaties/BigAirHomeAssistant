@@ -6,8 +6,8 @@
 # Turning the knob pages Fuel → Range → Economy; after 2 min it goes back to Fuel.
 #
 # Pins come from M5Stack's docs (docs.m5stack.com/en/core/M5Dial V1.1 pin map) and
-# M5Unified (POWER_HOLD GPIO46). UNVERIFIED until bring-up (docs/hardware/m5dial.md):
-# the button GPIO, colour inversion and order, and the encoder direction.
+# M5Unified (POWER_HOLD GPIO46). Button, colours and encoder direction VERIFIED on
+# the Dial 2026-12-13, ESPHome 2026.11.3 (docs/hardware/m5dial.md).
 #
 # Build and flash from the repo root (esphome/secrets.yaml is gitignored; copy
 # secrets.example.yaml):
@@ -21,9 +21,9 @@ substitutions:
   wake_brightness: "0.7"  # at night, for wake_s after a knob turn or press
   wake_s: "30s"
   home_after: "2min"  # back to the Fuel page after this long without input
-  button_pin: GPIO42  # UNVERIFIED: not in M5Stack's docs; community M5Dial configs use G42
-  lcd_invert: "true"  # UNVERIFIED: flip if the background shows white
-  lcd_color_order: bgr  # UNVERIFIED: flip to rgb if the amber status text shows blue
+  button_pin: GPIO42  # VERIFIED 2026-12-13 (not in M5Stack's docs)
+  lcd_invert: "true"  # VERIFIED 2026-12-13: black background
+  lcd_color_order: bgr  # VERIFIED 2026-12-13: amber shows amber
 
 esphome:
   name: ${name}
@@ -146,8 +146,10 @@ script:
 sensor:
   - platform: rotary_encoder
     id: knob
-    pin_a: GPIO41
-    pin_b: GPIO40
+    # Swapped from the docs' A=G41 / B=G40: with those, clockwise went backwards
+    # (verified on the Dial 2026-12-13).
+    pin_a: GPIO40
+    pin_b: GPIO41
     internal: true
     on_clockwise:
       - lvgl.page.next:
