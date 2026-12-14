@@ -48,6 +48,7 @@ homeassistant/*.log
 # Runtime state
 deploy/volumes/
 esphome/.esphome/
+esphome/build/
 
 # Tooling
 .DS_Store

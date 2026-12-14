@@ -1,0 +1,273 @@
+# M5Stack Dial v1.1: second dash display (#144, Decision #56).
+#
+# A thin MQTT client of bigair (Decision #23: no HA API, so it works while HA is
+# down). It shows only what bigair publishes; the logic that decides when a number
+# may be shown lives in m5dial/bigair_feed.h, tested in tests/dial/test_feed.cpp.
+# Turning the knob pages Fuel → Range → Economy; after 2 min it goes back to Fuel.
+#
+# Pins come from M5Stack's docs (docs.m5stack.com/en/core/M5Dial V1.1 pin map) and
+# M5Unified (POWER_HOLD GPIO46). UNVERIFIED until bring-up (docs/hardware/m5dial.md):
+# the button GPIO, colour inversion and order, and the encoder direction.
+#
+# Build and flash from the repo root (esphome/secrets.yaml is gitignored; copy
+# secrets.example.yaml):
+#   uvx esphome run esphome/m5dial.yaml --device /dev/cu.usbmodemXXXX
+
+substitutions:
+  name: bigair-dial
+  tank_capacity_gal: "47.0"  # ServiceConfig.capacity_gal; to fill = capacity − tank
+  day_brightness: "1.0"
+  night_brightness: "0.2"  # tune in the van
+  wake_brightness: "0.7"  # at night, for wake_s after a knob turn or press
+  wake_s: "30s"
+  home_after: "2min"  # back to the Fuel page after this long without input
+  button_pin: GPIO42  # UNVERIFIED: not in M5Stack's docs; community M5Dial configs use G42
+  lcd_invert: "true"  # UNVERIFIED: flip if the background shows white
+  lcd_color_order: bgr  # UNVERIFIED: flip to rgb if the amber status text shows blue
+
+esphome:
+  name: ${name}
+  friendly_name: BigAir Dial
+  includes:
+    - m5dial/bigair_feed.h
+  on_boot:
+    priority: 1000
+    then:
+      - output.turn_on: power_hold  # keeps the Dial on when it runs from its battery
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+
+logger:
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none  # keeps MQTT latency low; it's on van power
+
+# No `api:`: the Dial never needs HA (Decision #23).
+mqtt:
+  broker: !secret mqtt_broker  # the Pi on the van LAN
+  port: 1883
+  discovery: false  # nothing to put in HA; keeps #27's no-clutter rule
+  topic_prefix: bigair-dial
+  on_connect:
+    - lambda: id(feed).mqtt_connected = true;
+  on_disconnect:
+    - lambda: id(feed).on_disconnect();
+  on_message:
+    - topic: bigair/status
+      then:
+        - lambda: id(feed).bigair_online = (x == "online");
+  on_json_message:
+    - topic: bigair/fuel/state
+      then:
+        - lambda: |-
+            auto num = [&](const char *k) -> float {
+              return x[k].is<float>() ? x[k].as<float>() : NAN;
+            };
+            auto &f = id(feed);
+            f.tank_gal = num("tank_gal");
+            f.range_mi = num("range_mi");
+            f.range_low_mi = num("range_low_mi");
+            f.range_high_mi = num("range_high_mi");
+            f.mpg_rolling = num("mpg_rolling");
+            f.mpg_instant_30s = num("mpg_instant_30s");
+            f.mpg_since_full = num("mpg_since_full");
+            // A missing flag reads as stale: unknown is never shown as fresh.
+            f.stale = x["stale"].is<bool>() ? x["stale"].as<bool>() : true;
+            f.fill_pending = x["fill_pending"].is<bool>() && x["fill_pending"].as<bool>();
+            f.on_message(millis());
+    - topic: bigair/van/state
+      then:
+        - lambda: |-
+            int s = x["sun_up"].is<bool>() ? (x["sun_up"].as<bool>() ? 1 : 0) : -1;
+            if (s != id(sun_up)) {
+              id(sun_up) = s;
+              id(apply_backlight).execute();
+            }
+
+globals:
+  - id: feed
+    type: bigair::FuelFeed
+  - id: sun_up
+    type: int
+    initial_value: "-1"  # unknown → day brightness
+  - id: woken
+    type: bool
+    initial_value: "false"
+
+output:
+  - platform: gpio
+    id: power_hold
+    pin:
+      number: GPIO46
+      ignore_strapping_warning: true  # M5Stack's documented HOLD pin, driven high at boot
+  - platform: ledc
+    id: backlight_pwm
+    pin: GPIO9
+
+light:
+  - platform: monochromatic
+    id: backlight
+    output: backlight_pwm
+    restore_mode: ALWAYS_ON
+    default_transition_length: 500ms
+    internal: true
+
+script:
+  - id: apply_backlight
+    then:
+      - light.turn_on:
+          id: backlight
+          brightness: !lambda |-
+            if (id(sun_up) != 0) return ${day_brightness};
+            return id(woken) ? ${wake_brightness} : ${night_brightness};
+  - id: wake
+    mode: restart
+    then:
+      - lambda: id(woken) = true;
+      - script.execute: apply_backlight
+      - delay: ${wake_s}
+      - lambda: id(woken) = false;
+      - script.execute: apply_backlight
+  - id: go_home_later
+    mode: restart
+    then:
+      - delay: ${home_after}
+      - lvgl.page.show: fuel_page
+
+sensor:
+  - platform: rotary_encoder
+    id: knob
+    pin_a: GPIO41
+    pin_b: GPIO40
+    internal: true
+    on_clockwise:
+      - lvgl.page.next:
+      - script.execute: wake
+      - script.execute: go_home_later
+    on_anticlockwise:
+      - lvgl.page.previous:
+      - script.execute: wake
+      - script.execute: go_home_later
+
+binary_sensor:
+  - platform: gpio
+    id: button
+    internal: true
+    pin:
+      number: ${button_pin}
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    on_press:
+      - lvgl.page.show: fuel_page
+      - script.execute: wake
+
+spi:
+  clk_pin: GPIO6
+  mosi_pin: GPIO5
+
+display:
+  - platform: mipi_spi
+    id: lcd
+    model: GC9A01A
+    cs_pin: GPIO7
+    dc_pin: GPIO4
+    reset_pin: GPIO8
+    invert_colors: ${lcd_invert}
+    color_order: ${lcd_color_order}
+
+# Refresh every label once a second from the feed, so a number turns to "--" when
+# the feed stops even if no message ever arrives again.
+interval:
+  - interval: 1s
+    then:
+      - lvgl.label.update:
+          id: status_label
+          text: !lambda return bigair::status_text(id(feed).status(millis()));
+      - lvgl.label.update:
+          id: tank_value
+          text: !lambda return bigair::fmt(id(feed).tank_gal, 1, id(feed).fresh(millis()));
+      - lvgl.label.update:
+          id: to_fill_value
+          text: !lambda |-
+            auto &f = id(feed);
+            return "to fill " + bigair::fmt(bigair::to_fill_gal(${tank_capacity_gal}, f.tank_gal), 1,
+                                            f.fresh(millis())) + " gal";
+      - lvgl.label.update:
+          id: range_value
+          text: !lambda return bigair::fmt(id(feed).range_mi, 0, id(feed).fresh(millis()));
+      - lvgl.label.update:
+          id: band_value
+          text: !lambda |-
+            auto &f = id(feed);
+            return bigair::fmt_band(f.range_low_mi, f.range_high_mi, f.fresh(millis()));
+      - lvgl.label.update:
+          id: mpg_value
+          text: !lambda return bigair::fmt(id(feed).mpg_rolling, 1, id(feed).fresh(millis()));
+      - lvgl.label.update:
+          id: mpg_detail
+          text: !lambda |-
+            auto &f = id(feed);
+            bool ok = f.fresh(millis());
+            return "30 s " + bigair::fmt(f.mpg_instant_30s, 1, ok) + "  fill " +
+                   bigair::fmt(f.mpg_since_full, 1, ok);
+
+# 240×240 round: content stays inside the middle ~170 px. Big numbers in
+# Montserrat 48, labels 20+ for a glance from the driver's seat.
+lvgl:
+  buffer_size: 25%  # the Stamp-S3A has no PSRAM
+  page_wrap: true
+  style_definitions:
+    - id: title
+      text_font: montserrat_20
+      text_color: 0x9E9E9E
+    - id: big
+      text_font: montserrat_48
+      text_color: 0xFFFFFF
+    - id: sub
+      text_font: montserrat_20
+      text_color: 0xFFFFFF
+  theme:
+    obj:
+      bg_color: 0x000000
+      border_width: 0
+  top_layer:
+    widgets:
+      - label:
+          id: status_label
+          align: CENTER
+          y: 78
+          text: "OFFLINE"
+          text_font: montserrat_20
+          text_color: 0xFFB000
+  pages:
+    - id: fuel_page
+      bg_color: 0x000000
+      widgets:
+        - label: {align: CENTER, y: -66, text: "TANK gal", styles: title}
+        - label: {id: tank_value, align: CENTER, y: -14, text: "--", styles: big}
+        - label: {id: to_fill_value, align: CENTER, y: 38, text: "to fill -- gal", styles: sub}
+    - id: range_page
+      bg_color: 0x000000
+      widgets:
+        - label: {align: CENTER, y: -66, text: "RANGE mi", styles: title}
+        - label: {id: range_value, align: CENTER, y: -14, text: "--", styles: big}
+        - label: {id: band_value, align: CENTER, y: 38, text: "-- mi", styles: sub}
+    - id: economy_page
+      bg_color: 0x000000
+      widgets:
+        - label: {align: CENTER, y: -66, text: "MPG 150 mi", styles: title}
+        - label: {id: mpg_value, align: CENTER, y: -14, text: "--", styles: big}
+        - label: {id: mpg_detail, align: CENTER, y: 38, text: "30 s --  fill --", styles: sub}
