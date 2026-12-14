@@ -44,18 +44,51 @@ Whichever is used, measure the draw in the van and record it here.
 
 ## What it shows
 
-The knob pages between three screens. After 2 min without input it goes back to
-Fuel, so a glance finds the tank. Pressing the button returns to Fuel at once.
+The knob pages between seven screens, and wraps. After 2 min without input it goes
+back to Fuel, so a glance finds the tank.
 
-| Screen | Big number | Below |
-|---|---|---|
-| Fuel | gallons in tank | to fill = 47 − tank |
-| Range | range, mi | band (pessimistic–optimistic, #142) |
-| Economy | rolling mpg (150 mi) | 30 s mpg, mpg since the last fill |
+| Screen | Big number | Below | Long press (2 s) |
+|---|---|---|---|
+| Fuel | gallons in tank | to fill = 47 − tank | |
+| Range | range, mi | band (pessimistic–optimistic, #142) | |
+| Economy | rolling mpg (150 mi) | 30 s mpg, mpg since the last fill | |
+| Trip (#146) | trip miles | trip gallons, trip mpg | **reset the trip** |
+| Battery | house state of charge, % | net watts (+ charging), time to go | |
+| Energy | Solar / Loads / Alt Wh today | | |
+| Kennel | kennel °F | humidity, Dog aboard | **toggle Dog aboard** |
+
+Short press: silences a sounding kennel alarm, otherwise goes back to Fuel. A long
+press only asks bigair (`bigair/trip/reset`, `bigair/kennel/armed`); a toast at the
+top confirms that the Dial sent it. Dog aboard toggles only while the kennel topic is
+live, so a stale copy can't flip it the wrong way.
 
 A status line on every screen shows OFFLINE, STALE, NO FUEL DATA or FILL PENDING.
 FILL PENDING is display only: the answer stays on the phone, because a confirm
 needs gallons pumped (`fill_input.py`), and those calibrate 5E.
+
+## Kennel alarm (#146, Decision #57)
+
+bigair decides (`src/bigair/kennel.py`). The alarm is armed only while **Dog aboard**
+is on: a long press on the Kennel page, or HA's switch. The flag survives restarts in
+`data/bigair/kennel_state.json`, which the nightly backup includes.
+
+| Alarm | On | Off |
+|---|---|---|
+| `hot` | ≥ 80 °F | ≤ 78 °F |
+| `cold` | ≤ 40 °F | ≥ 42 °F |
+| `no_sensor` | armed and no kennel reading for 30 min | a reading arrives |
+
+A dead sensor alarms rather than reading as safe. After a restart or a fresh arm,
+bigair waits the same 30 min before calling the sensor lost, because the burst scan
+can take minutes to catch the first reading.
+
+- **Dial:** a red banner over every page, and the buzzer (G3) chirps every 10 s.
+  A short press silences it until the alarm clears or changes kind (hot → no
+  sensor sounds again).
+- **Phone:** `homeassistant/packages/kennel.yaml` sends a critical push, which sounds
+  through silent mode, and clears it when the alarm ends. It needs the van online. In
+  the van the phone is often the router's uplink, so when the phone leaves with you
+  the push may not arrive. The buzzer is the local half.
 
 ## Feed and freshness
 
@@ -63,7 +96,12 @@ needs gallons pumped (`fill_input.py`), and those calibrate 5E.
 |---|---|
 | `bigair/fuel/state` | Retained JSON, every 5 s: `tank_gal`, `range_mi`, `range_low_mi`, `range_high_mi`, `mpg_rolling` (null below 50 mi measured), `mpg_instant_30s`, `mpg_since_full`, `stale`, `fill_pending` |
 | `bigair/status` | `online`, or the LWT `offline` (retained) |
-| `bigair/van/state` | `sun_up`: is it day at the last GPS fix? Null without a fix, which reads as day. |
+| `bigair/van/state` | `sun_up`: is it day at the last GPS fix? Null without a fix, which reads as day. Also `trip_mi`, `trip_gal`, `trip_mpg`. |
+| `bigair/electrical/state` | `house_soc_pct`, `house_power_w`, `house_time_to_go_min`, `solar_today_wh`, `loads_today_wh`, `alternator_today_wh`. bigair nulls a device silent for 2 min. |
+| `bigair/climate/state` | `kennel_temperature_c`, `kennel_humidity_pct` (null after 30 min of silence) |
+| `bigair/kennel/state` | `armed`, `alarm` (`hot` / `cold` / `no_sensor` / null), `temperature_c`, `since` |
+
+Every topic gets the same rule below; the fuel topic also drives the status line.
 
 A number is shown only when **all** of these hold (`esphome/m5dial/bigair_feed.h`,
 tested by `tests/dial/test_feed.cpp`):
@@ -118,3 +156,15 @@ VERIFIED here and in the YAML:
 - [ ] Reboot the Dial while bigair is down: it never shows a number.
 - [ ] After sunset the backlight dims, and the knob brightens it for 30 s.
 - [ ] Power wired, draw measured.
+
+### Screens and kennel alarm (#146)
+
+- [x] Trip, Battery, Energy and Kennel pages show live values and fit the round
+  screen. 2026-12-13.
+- [x] Short press → Fuel; a 2 s hold on Trip shows the "Trip reset" toast. 2026-12-13.
+- [ ] After the deploy: the hold on Trip zeroes the trip (HA "Trip distance" → 0).
+- [ ] Dog aboard toggles from the Dial and from HA, and both show the same state.
+- [ ] Alarm drill: arm, then warm the sensor in a hand or a pocket to ≥ 80 °F. The red
+  banner shows, the buzzer chirps, a press silences it, and the phone gets the
+  critical push, which clears once it cools to 78 °F.
+

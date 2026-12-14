@@ -154,6 +154,7 @@ src/bigair/          # all Python; one small module per concern
   electrical.py      #   latest Victron reading per device → MQTT state, Influx points (#109)
   energy.py          #   daily Wh by source and load, integrated on monotonic time (#113)
   bthome.py / climate.py  # BTHome decoder; kennel + bed temperature/humidity → MQTT state, Influx (#126)
+  kennel.py          #   kennel temperature alarm, armed by Dog aboard (#146)
   mqtt_io.py / influx_io.py   # edges (M1)
   main.py            #   wiring only
 tests/               # pytest, runs anywhere, no hardware
@@ -724,3 +725,16 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     shows the 15 mpg prior as data. Power (6–36 V terminal or USB-C) is undecided. It,
     the button GPIO and the panel colour settings stay UNVERIFIED until bring-up
     (`docs/hardware/m5dial.md`).
+57. **2026-12-13 — Kennel alarm in bigair; the Dial gets trip, battery, energy and kennel
+    pages** (Dan's choices, #146). `kennel.py` decides. The alarm is armed only while
+    **Dog aboard** is on (a Dial long press or an HA switch), a flag kept in
+    `data/bigair/kennel_state.json`. Hot ≥ 80 °F (clears 78), cold ≤ 40 °F (clears 42).
+    Armed with no reading for 30 min is `no_sensor`, so a dead sensor never reads as
+    safe. It goes out on `bigair/kennel/state`. The Dial shows a red banner and chirps
+    until a press silences it. HA sends a critical push, which only arrives while the
+    van is online, so the buzzer is the local half. A long press does the page's
+    action, and only asks bigair: `bigair/trip/reset` (plus an HA "Reset trip" button)
+    and `bigair/kennel/armed`. A reset trip still restarts after a 30-min park. Every
+    topic the Dial reads gets #56's two-arrivals freshness rule. No Influx change: the
+    alarm isn't recorded as history.
+
