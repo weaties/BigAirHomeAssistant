@@ -11,6 +11,7 @@ from bigair.ha_discovery import (
     CLIMATE_STATE_TOPIC,
     ELECTRICAL_STATE_TOPIC,
     FUEL_STATE_TOPIC,
+    KENNEL_STATE_TOPIC,
     MANUAL_FILL_TOPIC,
     OFFLINE,
     ONLINE,
@@ -31,7 +32,7 @@ def test_every_message_is_a_retained_discovery_config_topic() -> None:
     for topic in _configs():
         parts = topic.split("/")
         assert parts[0] == "homeassistant"
-        assert parts[1] in {"sensor", "binary_sensor", "button"}
+        assert parts[1] in {"sensor", "binary_sensor", "button", "switch"}
         assert parts[2] == "bigair"
         assert parts[-1] == "config"
 
@@ -83,10 +84,15 @@ def test_tank_and_range_go_unavailable_when_stale() -> None:
 def test_state_topics_and_templates_point_at_the_payload_keys() -> None:
     payload = json.loads(fuel_state_payload(TS, 39.95, 595.0, 14.894, None, None, False))
     for c in _configs().values():
-        if "command_topic" in c or c["object_id"] == "last_fill_up":
-            continue  # the button has no state; last fill-up has its own topic
-        if c["state_topic"] in (VAN_STATE_TOPIC, ELECTRICAL_STATE_TOPIC, CLIMATE_STATE_TOPIC):
-            continue  # van: test_ha_van_state.py; electrical, climate: tests below
+        if c["object_id"] in ("filled_to_full", "reset_trip", "last_fill_up"):
+            continue  # buttons have no state; last fill-up has its own topic
+        if c["state_topic"] in (
+            VAN_STATE_TOPIC,
+            ELECTRICAL_STATE_TOPIC,
+            CLIMATE_STATE_TOPIC,
+            KENNEL_STATE_TOPIC,
+        ):
+            continue  # van, kennel: their own test files; electrical, climate: below
         assert c["state_topic"] == FUEL_STATE_TOPIC
         key = {
             "fuel_stale": "stale",

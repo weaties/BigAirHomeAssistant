@@ -26,6 +26,7 @@ from bigair.ha_discovery import (
     FILL_RESPONSE_TOPIC,
     FILL_RESULT_TOPIC,
     MANUAL_FILL_TOPIC,
+    TRIP_RESET_TOPIC,
     VAN_STATE_TOPIC,
     fuel_state_payload,
     van_state_payload,
@@ -288,6 +289,10 @@ class FuelService:
             return True
         if topic == FILL_RESPONSE_TOPIC:
             self.handle_fill_response(payload, now)
+            return True
+        if topic == TRIP_RESET_TOPIC and payload.strip() == b"reset":
+            self.trip.reset(now)
+            logger.info("trip reset")
             return True
         logger.warning("ignoring command {} {!r}", topic, payload[:40])
         return False

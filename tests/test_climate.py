@@ -75,3 +75,12 @@ def test_sensors_come_from_bthome_env_pairs() -> None:
     sensors, problems = bthome_sensors(env)
     assert sensors == {"C0:2C:ED:00:00:01": "cabin"}
     assert problems == ["BTHOME_GARAGE_MAC isn't a MAC address"]
+
+
+def test_fresh_value_for_the_kennel_alarm() -> None:
+    t = ClimateTracker(["kennel"])
+    assert t.fresh_value("kennel", "temperature_c", 0.0) is None
+    t.update(ClimateSample(ts=T0, mono_s=10.0, location="kennel", temperature_c=8.5))
+    assert t.fresh_value("kennel", "temperature_c", 10.0 + STALE_AFTER_S) == 8.5
+    assert t.fresh_value("kennel", "temperature_c", 10.0 + STALE_AFTER_S + 1) is None
+    assert t.fresh_value("bed", "temperature_c", 10.0) is None

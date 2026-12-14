@@ -153,6 +153,25 @@ def _run(args: argparse.Namespace) -> int:
     for problem in bproblems:
         logger.warning("BTHome config: {}", problem)
     climate = ClimateTracker(CLIMATE_LOCATIONS)
+    # Kennel alarm (#146): armed by Dog aboard, which survives restarts.
+    from bigair.kennel import KennelAlarm
+
+    kennel = KennelAlarm.start(
+        Path(env.get("BIGAIR_KENNEL_FILE", "/data/kennel_state.json")),
+        time.monotonic(),
+        datetime.now(UTC),
+    )
+
+    def kennel_state() -> tuple[str, str]:
+        mono = time.monotonic()
+        kennel.update(climate.fresh_value("kennel", "temperature_c", mono), mono, datetime.now(UTC))
+        return kennel.state()
+
+    def on_command(topic: str, payload: bytes) -> bool:
+        now = datetime.now(UTC)
+        if kennel.handle_command(topic, payload, time.monotonic(), now):
+            return True
+        return svc.handle_command(topic, payload, now)
 
     async def ble() -> None:
         from bigair.bthome import BTHomeDecodeError
@@ -265,12 +284,13 @@ def _run(args: argparse.Namespace) -> int:
                     env.get("MQTT_HOST", "mosquitto"),
                     int(env.get("MQTT_PORT", "1883")),
                     state_payload=lambda: svc.state_payload(datetime.now(UTC)),
-                    on_command=lambda t, p: svc.handle_command(t, p, datetime.now(UTC)),
+                    on_command=on_command,
                     drain_outbox=svc.drain_outbox,
                     extra_states=lambda: [
                         svc.van_state(datetime.now(UTC)),
                         (ELECTRICAL_STATE_TOPIC, electrical.state_payload(time.monotonic())),
                         (CLIMATE_STATE_TOPIC, climate.state_payload(time.monotonic())),
+                        kennel_state(),
                     ],
                 )
             ),

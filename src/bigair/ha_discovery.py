@@ -29,6 +29,9 @@ FILL_RESULT_TOPIC = "bigair/fill_up/result"  # bigair → HA: what was logged, o
 VAN_STATE_TOPIC = "bigair/van/state"  # retained JSON: trip, battery, freshness (#64)
 ELECTRICAL_STATE_TOPIC = "bigair/electrical/state"  # retained JSON: Victron devices (#109)
 CLIMATE_STATE_TOPIC = "bigair/climate/state"  # retained JSON: BTHome sensors (#126)
+KENNEL_STATE_TOPIC = "bigair/kennel/state"  # retained JSON: Dog aboard + alarm (#146)
+KENNEL_ARMED_TOPIC = "bigair/kennel/armed"  # HA switch / Dial → bigair ("on" | "off")
+TRIP_RESET_TOPIC = "bigair/trip/reset"  # HA button / Dial → bigair ("reset")
 ONLINE = "online"
 OFFLINE = "offline"
 
@@ -313,6 +316,57 @@ def _filled_to_full_config() -> dict[str, object]:
     }
 
 
+def _dog_aboard_config() -> dict[str, object]:
+    """Arms the kennel alarm (#146). bigair keeps the flag across restarts."""
+    return {
+        "name": "Dog aboard",
+        "object_id": "dog_aboard",
+        "unique_id": "bigair_dog_aboard",
+        "command_topic": KENNEL_ARMED_TOPIC,
+        "payload_on": "on",
+        "payload_off": "off",
+        "state_topic": KENNEL_STATE_TOPIC,
+        "value_template": "{{ 'on' if value_json.armed else 'off' }}",
+        "state_on": "on",
+        "state_off": "off",
+        "icon": "mdi:dog-side",
+        "device": DEVICE,
+        "availability": [_ONLINE],
+        "availability_mode": "all",
+    }
+
+
+def _kennel_alarm_config() -> dict[str, object]:
+    """On while armed and the kennel is hot, cold or its sensor is silent (#146)."""
+    return {
+        "name": "Kennel alarm",
+        "object_id": "kennel_alarm",
+        "unique_id": "bigair_kennel_alarm",
+        "state_topic": KENNEL_STATE_TOPIC,
+        "value_template": "{{ 'ON' if value_json.alarm else 'OFF' }}",
+        "json_attributes_topic": KENNEL_STATE_TOPIC,
+        "device_class": "problem",
+        "icon": "mdi:thermometer-alert",
+        "device": DEVICE,
+        "availability": [_ONLINE],
+        "availability_mode": "all",
+    }
+
+
+def _reset_trip_config() -> dict[str, object]:
+    return {
+        "name": "Reset trip",
+        "object_id": "reset_trip",
+        "unique_id": "bigair_reset_trip",
+        "command_topic": TRIP_RESET_TOPIC,
+        "payload_press": "reset",
+        "icon": "mdi:map-marker-path",
+        "device": DEVICE,
+        "availability": [_ONLINE],
+        "availability_mode": "all",
+    }
+
+
 # Configs bigair once published and no longer does. The MQTT edge publishes an empty
 # retained payload to each, which makes HA remove the entity (#133: cabin → kennel).
 RETIRED_DISCOVERY_TOPICS = tuple(
@@ -366,6 +420,17 @@ def discovery_messages() -> list[tuple[str, str]]:
             json.dumps(_filled_to_full_config(), sort_keys=True),
         )
     )
+    for component, object_id, config in (
+        ("switch", "dog_aboard", _dog_aboard_config()),
+        ("binary_sensor", "kennel_alarm", _kennel_alarm_config()),
+        ("button", "reset_trip", _reset_trip_config()),
+    ):
+        out.append(
+            (
+                f"{DISCOVERY_PREFIX}/{component}/{NODE_ID}/{object_id}/config",
+                json.dumps(config, sort_keys=True),
+            )
+        )
     return out
 
 
