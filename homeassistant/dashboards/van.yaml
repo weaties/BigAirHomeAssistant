@@ -187,6 +187,20 @@ views:
             vertical: true
             grid_options:
               columns: 4
+          - type: tile
+            entity: button.bigair_van_reset_trip
+            name: Reset trip
+            icon: mdi:restart
+            color: indigo
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.bigair_van_reset_trip
+              confirmation:
+                text: Start a new trip now?
+            grid_options:
+              columns: 12
 
       - type: grid
         cards:
@@ -277,6 +291,23 @@ views:
             features:
               - type: trend-graph
                 hours_to_show: 24
+            grid_options:
+              columns: 6
+          # Kennel alarm (#146): armed while Dog aboard is on; hot ≥ 80 °F, cold ≤ 40 °F,
+          # or the sensor silent for 30 min. bigair decides; kennel.yaml pushes it.
+          - type: tile
+            entity: switch.bigair_van_dog_aboard
+            name: Dog aboard
+            icon: mdi:dog-side
+            color: green
+            tap_action:
+              action: toggle
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: binary_sensor.bigair_van_kennel_alarm
+            name: Alarm
+            color: red
             grid_options:
               columns: 6
 

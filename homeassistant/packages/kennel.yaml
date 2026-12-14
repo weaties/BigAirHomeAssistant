@@ -1,0 +1,63 @@
+# Kennel alarm → phone (#146). bigair decides (src/bigair/kennel.py): armed while
+# "Dog aboard" is on; hot ≥ 80 °F (clears 78), cold ≤ 40 °F (clears 42), or the
+# sensor silent for 30 min. HA only delivers it. The push needs the van online,
+# which it often isn't when the phone (the router's uplink) leaves with you, so the
+# M5 Dial's buzzer is the local half.
+#
+# The phone's notify action comes from secrets.yaml (mobile_app_notify), as in
+# fill_up.yaml.
+
+automation:
+  - id: bigair_kennel_alarm_push
+    alias: Kennel alarm → phone (critical)
+    description: >-
+      On when the alarm starts, and again if it changes kind (hot → no sensor).
+      Critical, so it sounds through silent mode and Focus. One tag, so each push
+      replaces the last.
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.bigair_van_kennel_alarm
+        to: "on"
+      - trigger: state
+        entity_id: binary_sensor.bigair_van_kennel_alarm
+        attribute: alarm
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.bigair_van_kennel_alarm
+        state: "on"
+    actions:
+      - variables:
+          kind: "{{ state_attr('binary_sensor.bigair_van_kennel_alarm', 'alarm') }}"
+          temp_c: "{{ state_attr('binary_sensor.bigair_van_kennel_alarm', 'temperature_c') }}"
+      - action: !secret mobile_app_notify
+        data:
+          title: >-
+            {{ {'hot': 'Kennel too hot', 'cold': 'Kennel too cold',
+                'no_sensor': 'Kennel sensor silent'}.get(kind, 'Kennel alarm') }}
+          message: >-
+            {% if kind == 'no_sensor' %}No kennel reading for 30 min while Dog aboard is on.
+            {% elif temp_c is number %}Kennel is {{ (temp_c * 9 / 5 + 32) | round(0) | int }}°F.
+            {% else %}Check the kennel.{% endif %}
+          data:
+            tag: bigair_kennel
+            push:
+              interruption-level: critical
+              sound:
+                name: default
+                critical: 1
+                volume: 1.0
+
+  - id: bigair_kennel_alarm_clear
+    alias: Kennel alarm cleared → clear the push
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.bigair_van_kennel_alarm
+        from: "on"
+        to: "off"
+    actions:
+      - action: !secret mobile_app_notify
+        data:
+          message: clear_notification
+          data:
+            tag: bigair_kennel
