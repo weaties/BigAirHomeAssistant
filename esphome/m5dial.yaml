@@ -9,12 +9,12 @@
 # Knob, clockwise from the home page (wraps): Range → Kennel → Battery → Energy →
 # Trip → Economy → Fuel, so Kennel is one click right of Range and Fuel one click
 # left (#148). After 2 min without input it goes back to Range, the home page.
-# Short press: silence a sounding kennel alarm, else dismiss the Dog aboard prompt,
+# Short press: silence a sounding kennel alarm, else dismiss the Athena aboard prompt,
 # else back to Range.
-# Ring round the edge on every page: green while Dog aboard is on, grey while
-# unknown, none while off. Engine off with Dog aboard off: "Dog aboard? hold to
+# Ring round the edge on every page: green while Athena aboard is on, grey while
+# unknown, none while off. Engine off with Athena aboard off: "Athena aboard? hold to
 # arm" for 60 s with one chirp; a hold anywhere arms it (#150).
-# Long press (2 s): on Trip, reset the trip; on Kennel, toggle Dog aboard.
+# Long press (2 s): on Trip, reset the trip; on Kennel, toggle Athena aboard.
 #
 # Pins come from M5Stack's docs (docs.m5stack.com/en/core/M5Dial V1.1 pin map) and
 # M5Unified (POWER_HOLD GPIO46). Button, colours and encoder direction VERIFIED on
@@ -114,7 +114,7 @@ mqtt:
             t.trip_gal = num("trip_gal");
             t.trip_mpg = num("trip_mpg");
             t.arr.on_message(millis());
-            // Engine off with Dog aboard known off: prompt once, with a chirp (#150).
+            // Engine off with Athena aboard known off: prompt once, with a chirp (#150).
             int ign = x["ignition"].is<bool>() ? (x["ignition"].as<bool>() ? 1 : 0) : -1;
             auto ring = bigair::dog_ring(bigair::kennel, bigair::feed, millis());
             if (bigair::dog_prompt.on_ignition(ign, ring, millis())) {
@@ -254,7 +254,7 @@ binary_sensor:
         input: true
         pullup: true
     on_multi_click:
-      # Short press: silence a sounding kennel alarm, else dismiss the Dog aboard prompt,
+      # Short press: silence a sounding kennel alarm, else dismiss the Athena aboard prompt,
       # else back to Range (home).
       - timing:
           - ON for at most 1s
@@ -287,7 +287,7 @@ binary_sensor:
           - script.execute: wake
           - script.execute: go_home_later
           - if:
-              # The engine-off prompt is showing: a hold arms Dog aboard from any page.
+              # The engine-off prompt is showing: a hold arms Athena aboard from any page.
               condition:
                 lambda: |-
                   auto ring = bigair::dog_ring(bigair::kennel, bigair::feed, millis());
@@ -299,7 +299,7 @@ binary_sensor:
                     payload: "on"
                 - script.execute:
                     id: toast
-                    msg: "Dog aboard ON"
+                    msg: "Athena aboard ON"
               else:
                 - if:
                     condition:
@@ -326,7 +326,7 @@ binary_sensor:
                                 payload: !lambda 'return bigair::kennel.armed ? "off" : "on";'
                             - script.execute:
                                 id: toast
-                                msg: !lambda 'return bigair::kennel.armed ? "Dog aboard OFF" : "Dog aboard ON";'
+                                msg: !lambda 'return bigair::kennel.armed ? "Athena aboard OFF" : "Athena aboard ON";'
                           else:
                             - script.execute:
                                 id: toast
@@ -434,9 +434,9 @@ interval:
             auto &k = bigair::kennel;
             uint32_t now = millis();
             std::string hum = bigair::fmt(k.humidity_pct, 0, bigair::live(bigair::feed, k.climate_arr, now)) + "%";
-            if (!bigair::live(bigair::feed, k.kennel_arr, now)) return hum + "  dog --";
-            return hum + (k.armed ? "  dog aboard" : "  no dog");
-      # Dog aboard ring (#150): green armed, grey unknown, hidden off.
+            if (!bigair::live(bigair::feed, k.kennel_arr, now)) return hum + "  Athena --";
+            return hum + (k.armed ? "  Athena aboard" : "  no Athena");
+      # Athena aboard ring (#150): green armed, grey unknown, hidden off.
       - lambda: |-
           uint32_t now = millis();
           auto ring = bigair::dog_ring(bigair::kennel, bigair::feed, now);
@@ -491,7 +491,7 @@ lvgl:
       border_width: 0
   top_layer:
     widgets:
-      # Dog aboard ring round the bezel (#150); listed first so it's drawn underneath.
+      # Athena aboard ring round the bezel (#150); listed first so it's drawn underneath.
       - obj:
           id: dog_ring
           align: CENTER
@@ -507,7 +507,7 @@ lvgl:
           id: dog_prompt_label
           align: CENTER
           width: 200
-          text: "Dog aboard?\nhold to arm"
+          text: "Athena aboard?\nhold to arm"
           text_align: CENTER
           text_font: montserrat_24
           text_color: 0x000000
@@ -564,8 +564,8 @@ lvgl:
       widgets:
         - label: {align: CENTER, y: -66, text: "KENNEL °F", styles: title}
         - label: {id: kennel_value, align: CENTER, y: -14, text: "--", styles: big}
-        - label: {id: kennel_detail, align: CENTER, y: 38, text: "--%  dog --", styles: sub}
-        - label: {align: CENTER, y: 58, text: "hold: dog aboard", styles: hint}
+        - label: {id: kennel_detail, align: CENTER, y: 38, text: "--%  Athena --", styles: sub}
+        - label: {align: CENTER, y: 58, text: "hold: Athena aboard", styles: hint}
     - id: battery_page
       bg_color: 0x000000
       widgets:

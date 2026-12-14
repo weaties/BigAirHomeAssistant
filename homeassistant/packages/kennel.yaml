@@ -1,6 +1,7 @@
 # Kennel alarm → phone (#146). bigair decides (src/bigair/kennel.py): armed while
-# "Dog aboard" is on; hot ≥ 80 °F (clears 78), cold ≤ 40 °F (clears 42), or the
-# sensor silent for 30 min. HA only delivers it. The push needs the van online,
+# "Athena aboard" is on (HA entity switch.bigair_van_dog_aboard); hot ≥ 80 °F
+# (clears 78), cold ≤ 40 °F (clears 42), or the sensor silent for 30 min. HA only
+# delivers it. The push needs the van online,
 # which it often isn't when the phone (the router's uplink) leaves with you, so the
 # M5 Dial's buzzer is the local half.
 #
@@ -33,11 +34,11 @@ automation:
       - action: !secret mobile_app_notify
         data:
           title: >-
-            {{ {'hot': 'Kennel too hot', 'cold': 'Kennel too cold',
-                'no_sensor': 'Kennel sensor silent'}.get(kind, 'Kennel alarm') }}
+            {{ {'hot': "Athena's kennel too hot", 'cold': "Athena's kennel too cold",
+                'no_sensor': "Athena's kennel sensor silent"}.get(kind, "Athena's kennel alarm") }}
           message: >-
-            {% if kind == 'no_sensor' %}No kennel reading for 30 min while Dog aboard is on.
-            {% elif temp_c is number %}Kennel is {{ (temp_c * 9 / 5 + 32) | round(0) | int }}°F.
+            {% if kind == 'no_sensor' %}No reading from Athena's kennel for 30 min while she's aboard.
+            {% elif temp_c is number %}Her kennel is {{ (temp_c * 9 / 5 + 32) | round(0) | int }}°F.
             {% else %}Check the kennel.{% endif %}
           data:
             tag: bigair_kennel

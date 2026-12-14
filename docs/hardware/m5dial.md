@@ -51,25 +51,25 @@ without input it goes back to Range, so a glance finds it. Clockwise from Range:
 | Screen | Big number | Below | Long press (2 s) |
 |---|---|---|---|
 | Range (home) | range, mi | band (pessimistic–optimistic, #142) | |
-| Kennel | kennel °F | humidity, Dog aboard | **toggle Dog aboard** |
+| Kennel | kennel °F | humidity, Athena aboard | **toggle Athena aboard** |
 | Battery | house state of charge, % | net watts (+ charging), time to go | |
 | Energy | Solar / Loads / Alt Wh today | | |
 | Trip (#146) | trip miles | trip gallons, trip mpg | **reset the trip** |
 | Economy | rolling mpg (150 mi) | 30 s mpg, mpg since the last fill | |
 | Fuel | gallons in tank | to fill = 47 − tank | |
 
-Short press: silences a sounding kennel alarm, otherwise dismisses the Dog aboard
+Short press: silences a sounding kennel alarm, otherwise dismisses the Athena aboard
 prompt, otherwise goes back to Range.
 
-**Dog aboard at a glance (#150).** A ring round the screen edge on every page: green
-while Dog aboard is on, grey while unknown (the kennel topic isn't live), none while
-off. When the engine stops (bigair's `ignition` goes on → off) with Dog aboard known
-to be off, the Dial chirps once and shows **"Dog aboard? hold to arm"** for 60 s. A
+**Athena aboard at a glance (#150).** A ring round the screen edge on every page: green
+while Athena aboard is on, grey while unknown (the kennel topic isn't live), none while
+off. When the engine stops (bigair's `ignition` goes on → off) with Athena aboard known
+to be off, the Dial chirps once and shows **"Athena aboard? hold to arm"** for 60 s. A
 2 s hold on any page arms it; a short press dismisses it. Only an on → off change
 starts it, so a restart while parked never does. It relies on the WiCAN staying awake
 long enough to report the engine off, which it did on 2026-12-13. A long
 press only asks bigair (`bigair/trip/reset`, `bigair/kennel/armed`); a toast at the
-top confirms that the Dial sent it. Dog aboard toggles only while the kennel topic is
+top confirms that the Dial sent it. Athena aboard toggles only while the kennel topic is
 live, so a stale copy can't flip it the wrong way.
 
 A status line on every screen shows OFFLINE, STALE, NO FUEL DATA or FILL PENDING.
@@ -78,7 +78,11 @@ needs gallons pumped (`fill_input.py`), and those calibrate 5E.
 
 ## Kennel alarm (#146, Decision #57)
 
-bigair decides (`src/bigair/kennel.py`). The alarm is armed only while **Dog aboard**
+The dog is Athena: the Dial and HA say **Athena aboard**. The internal names keep
+`dog_aboard` / `armed` (`switch.bigair_van_dog_aboard`, `bigair/kennel/armed`), so
+the entity id and the topics are unchanged.
+
+bigair decides (`src/bigair/kennel.py`). The alarm is armed only while **Athena aboard**
 is on: a long press on the Kennel page, or HA's switch. The flag survives restarts in
 `data/bigair/kennel_state.json`, which the nightly backup includes.
 
@@ -173,15 +177,15 @@ VERIFIED here and in the YAML:
   screen. 2026-12-13.
 - [x] Short press → Fuel; a 2 s hold on Trip shows the "Trip reset" toast. 2026-12-13.
 - [ ] After the deploy: the hold on Trip zeroes the trip (HA "Trip distance" → 0).
-- [ ] Dog aboard toggles from the Dial and from HA, and both show the same state.
+- [ ] Athena aboard toggles from the Dial and from HA, and both show the same state.
 - [ ] Alarm drill: arm, then warm the sensor in a hand or a pocket to ≥ 80 °F. The red
   banner shows, the buzzer chirps, a press silences it, and the phone gets the
   critical push, which clears once it cools to 78 °F.
 
-### Dog aboard ring and prompt (#150)
+### Athena aboard ring and prompt (#150)
 
 - [x] Ring green while armed, gone when off, on every page; the hold hints moved up
   clear of it. 2026-12-14.
-- [ ] Engine-off prompt: park with Dog aboard off. One chirp and the prompt appear;
+- [ ] Engine-off prompt: park with Athena aboard off. One chirp and the prompt appear;
   a hold arms it (the ring turns green); on another stop, a short press dismisses it.
 
