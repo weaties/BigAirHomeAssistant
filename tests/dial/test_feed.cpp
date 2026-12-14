@@ -98,6 +98,63 @@ int main() {
   CHECK(fmt_band(NAN, 455.6f, true) == "-- mi");
   CHECK(fmt_band(380.4f, 455.6f, false) == "-- mi");
 
+  // --- other topics (#146) ---
+  FuelFeed link = live();
+  Arrivals a;
+  a.on_message(1000);
+  CHECK(!bigair::live(link, a, 1000));  // retained copy alone
+  a.on_message(6000);
+  CHECK(bigair::live(link, a, 6000));
+  CHECK(!bigair::live(link, a, 21000));  // stopped arriving
+  link.bigair_online = false;
+  CHECK(!bigair::live(link, a, 6000));  // LWT
+  link.bigair_online = true;
+  a.reset();
+  CHECK(!bigair::live(link, a, 6000));
+
+  // Kennel alarm: shown only while the kennel topic is live; a press silences it
+  // until it clears or changes kind.
+  KennelFeed k;
+  k.kennel_arr.on_message(1000);
+  k.kennel_arr.on_message(6000);
+  k.on_alarm(parse_alarm("hot"));
+  k.alarm_temp_c = 28.0f;  // 82.4 °F
+  CHECK(k.active(link, 6000) == KennelAlarm::kHot);
+  CHECK(k.should_beep(link, 6000));
+  CHECK(banner_text(k, link, 6000) == "KENNEL HOT\n82°F");
+  k.ack();
+  CHECK(!k.should_beep(link, 6000));
+  CHECK(banner_text(k, link, 6000) == "KENNEL HOT\n82°F");  // still shown, just quiet
+  k.on_alarm(parse_alarm("no_sensor"));  // changed kind: sounds again
+  CHECK(k.should_beep(link, 6000));
+  CHECK(banner_text(k, link, 6000) == "KENNEL\nSENSOR SILENT");
+  k.on_alarm(parse_alarm(nullptr));  // cleared
+  CHECK(!k.should_beep(link, 6000));
+  CHECK(banner_text(k, link, 6000).empty());
+  k.on_alarm(parse_alarm("cold"));  // a new alarm after clearing sounds even if acked before
+  k.ack();
+  k.on_alarm(parse_alarm(nullptr));
+  k.on_alarm(parse_alarm("cold"));
+  CHECK(k.should_beep(link, 6000));
+  CHECK(!k.should_beep(link, 30000));  // kennel topic gone stale: unknown, not "alarm"
+  CHECK(parse_alarm("bogus") == KennelAlarm::kNone);
+
+  // Formatting.
+  CHECK(fmt(c_to_f(8.5f), 0, true) == "47");
+  CHECK(std::isnan(c_to_f(NAN)));
+  CHECK(fmt_watts(-34.5f, true) == "-35 W");  // lround: half away from zero
+  CHECK(fmt_watts(120.2f, true) == "+120 W");
+  CHECK(fmt_watts(0.2f, true) == "0 W");
+  CHECK(fmt_watts(12.0f, false) == "-- W");
+  CHECK(fmt_duration_min(45, true) == "45 min");
+  CHECK(fmt_duration_min(312, true) == "5h 12m");
+  CHECK(fmt_duration_min(4322, true) == "3d 0h");
+  CHECK(fmt_duration_min(NAN, true) == "--");
+  CHECK(fmt_duration_min(100, false) == "--");
+  CHECK(fmt_energy(292.2f, true) == "292 Wh");
+  CHECK(fmt_energy(1234.0f, true) == "1.23 kWh");
+  CHECK(fmt_energy(NAN, true) == "-- Wh");
+
   if (failures == 0) std::printf("ok\n");
   return failures == 0 ? 0 : 1;
 }

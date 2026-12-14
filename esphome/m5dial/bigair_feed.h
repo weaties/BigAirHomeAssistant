@@ -95,8 +95,112 @@ inline std::string fmt_band(float low, float high, bool show) {
   return fmt(low, 0, true) + "-" + fmt(high, 0, true) + " mi";
 }
 
+// --- the other topics (#146) ----------------------------------------------------
+//
+// Every bigair topic is published by the same 5 s loop and retained, so each gets
+// the fuel feed's rule: shown only while the message before the latest arrived
+// within kFreshMs, with MQTT up and bigair online.
+
+struct Arrivals {
+  uint32_t last_ms = 0;
+  uint32_t prev_ms = 0;
+  void on_message(uint32_t now) {
+    prev_ms = last_ms;
+    last_ms = now == 0 ? 1 : now;
+  }
+  void reset() { last_ms = prev_ms = 0; }
+  bool recent(uint32_t now) const { return prev_ms != 0 && now - prev_ms < kFreshMs; }
+};
+
+inline bool live(const FuelFeed &link, const Arrivals &a, uint32_t now) {
+  return link.mqtt_connected && link.bigair_online && a.recent(now);
+}
+
+struct TripFeed {  // bigair/van/state
+  float trip_mi = NAN, trip_gal = NAN, trip_mpg = NAN;
+  Arrivals arr;
+};
+
+struct PowerFeed {  // bigair/electrical/state; bigair nulls a device silent for 2 min
+  float soc_pct = NAN, power_w = NAN, time_to_go_min = NAN;
+  float solar_today_wh = NAN, loads_today_wh = NAN, alternator_today_wh = NAN;
+  Arrivals arr;
+};
+
+enum class KennelAlarm { kNone, kHot, kCold, kNoSensor };  // NONE, HOT are macros in ESP-IDF
+
+inline KennelAlarm parse_alarm(const char *s) {
+  if (s == nullptr) return KennelAlarm::kNone;
+  std::string v(s);
+  if (v == "hot") return KennelAlarm::kHot;
+  if (v == "cold") return KennelAlarm::kCold;
+  if (v == "no_sensor") return KennelAlarm::kNoSensor;
+  return KennelAlarm::kNone;
+}
+
+struct KennelFeed {
+  float temp_c = NAN, humidity_pct = NAN;  // bigair/climate/state
+  Arrivals climate_arr;
+  bool armed = false;  // bigair/kennel/state: bigair decides the alarm
+  KennelAlarm alarm = KennelAlarm::kNone;
+  float alarm_temp_c = NAN;
+  Arrivals kennel_arr;
+  KennelAlarm acked = KennelAlarm::kNone;  // silenced by a press until it clears or changes
+
+  // The alarm as the Dial may show it: unknown (NONE) unless the kennel topic is live.
+  KennelAlarm active(const FuelFeed &link, uint32_t now) const {
+    return live(link, kennel_arr, now) ? alarm : KennelAlarm::kNone;
+  }
+  void on_alarm(KennelAlarm a) {
+    if (a != alarm) acked = KennelAlarm::kNone;  // a new or changed alarm sounds again
+    alarm = a;
+  }
+  bool should_beep(const FuelFeed &link, uint32_t now) const {
+    KennelAlarm a = active(link, now);
+    return a != KennelAlarm::kNone && a != acked;
+  }
+  void ack() { acked = alarm; }
+};
+
+inline float c_to_f(float c) { return std::isnan(c) ? NAN : c * 9.0f / 5.0f + 32.0f; }
+
+inline std::string banner_text(const KennelFeed &k, const FuelFeed &link, uint32_t now) {
+  switch (k.active(link, now)) {
+    case KennelAlarm::kHot: return "KENNEL HOT\n" + fmt(c_to_f(k.alarm_temp_c), 0, true) + "°F";
+    case KennelAlarm::kCold: return "KENNEL COLD\n" + fmt(c_to_f(k.alarm_temp_c), 0, true) + "°F";
+    case KennelAlarm::kNoSensor: return "KENNEL\nSENSOR SILENT";
+    default: return "";
+  }
+}
+
+// "+120 W" charging, "-35 W" discharging (Victron's sign).
+inline std::string fmt_watts(float w, bool show) {
+  if (!show || std::isnan(w)) return "-- W";
+  int v = static_cast<int>(std::lround(w));
+  return (v > 0 ? "+" : "") + std::to_string(v) + " W";
+}
+
+// Time to go: "45 min", "5h 12m", "3d 0h".
+inline std::string fmt_duration_min(float minutes, bool show) {
+  if (!show || std::isnan(minutes) || minutes < 0) return "--";
+  long m = std::lround(minutes);
+  if (m < 60) return std::to_string(m) + " min";
+  if (m < 48 * 60) return std::to_string(m / 60) + "h " + std::to_string(m % 60) + "m";
+  return std::to_string(m / 1440) + "d " + std::to_string((m % 1440) / 60) + "h";
+}
+
+// "292 Wh", "1.23 kWh".
+inline std::string fmt_energy(float wh, bool show) {
+  if (!show || std::isnan(wh)) return "-- Wh";
+  if (std::fabs(wh) < 1000) return fmt(wh, 0, true) + " Wh";
+  return fmt(wh / 1000.0f, 2, true) + " kWh";
+}
+
 // The Dial's one feed. Defined here, not as an ESPHome `globals:` entry, because
 // ESPHome declares globals before it includes this header.
 inline FuelFeed feed;
+inline TripFeed trip;
+inline PowerFeed power;
+inline KennelFeed kennel;
 
 }  // namespace bigair
