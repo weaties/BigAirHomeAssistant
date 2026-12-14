@@ -65,7 +65,9 @@ class TripMpg:
             return
         last, self._last = self._last, sample
         if last is None:
-            self._start(sample.ts)
+            # A manual reset already started this trip, unless it was long ago.
+            if self.trip_start is None or sample.ts - self.trip_start > self.new_trip_after:
+                self._start(sample.ts)
             return
         gap = sample.ts - last.ts
         if gap > self.new_trip_after:
@@ -87,6 +89,13 @@ class TripMpg:
             mpg = self.cap_mpg if self._gal <= 0 else min(self._miles / self._gal, self.cap_mpg)
             self._buckets.append(mpg)
             self._miles = self._gal = 0.0
+
+    def reset(self, now: datetime) -> None:
+        """Start a new trip now (#146: the Dial's long press or HA's button)."""
+        self._buckets.clear()
+        self._miles = self._gal = self._trip_miles = self._trip_gal = 0.0
+        self._last = None  # never integrate across the reset
+        self._start(now)
 
     def _start(self, ts: datetime) -> None:
         self.trip_id = ts.strftime("%Y-%m-%dT%H:%MZ")

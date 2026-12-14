@@ -51,6 +51,14 @@ class ClimateTracker:
             return []
         return [Point("climate", s.ts, tags={"location": s.location}, fields=fields)]
 
+    def fresh_value(self, location: str, field: str, mono_now: float) -> float | None:
+        """One field of a location's latest reading, or None once it's stale (#146)."""
+        s = self.latest.get(location)
+        if s is None or mono_now - s.mono_s > STALE_AFTER_S:
+            return None
+        value = getattr(s, field)
+        return None if value is None else float(value)
+
     def state_payload(self, mono_now: float) -> str:
         out: dict[str, object] = {}
         for loc in sorted({*self.locations, *self.latest}):

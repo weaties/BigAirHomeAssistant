@@ -22,10 +22,12 @@ from bigair.ha_discovery import (
     FILL_RESPONSE_TOPIC,
     FILL_RESULT_TOPIC,
     FUEL_STATE_TOPIC,
+    KENNEL_ARMED_TOPIC,
     MANUAL_FILL_TOPIC,
     OFFLINE,
     ONLINE,
     RETIRED_DISCOVERY_TOPICS,
+    TRIP_RESET_TOPIC,
     discovery_messages,
 )
 
@@ -55,6 +57,8 @@ async def run_mqtt(
                     await client.publish(topic, b"", qos=1, retain=True)
                 await client.subscribe(MANUAL_FILL_TOPIC, qos=1)
                 await client.subscribe(FILL_RESPONSE_TOPIC, qos=1)
+                await client.subscribe(KENNEL_ARMED_TOPIC, qos=1)  # Dog aboard (#146)
+                await client.subscribe(TRIP_RESET_TOPIC, qos=1)
 
                 async def publisher(c: aiomqtt.Client = client) -> None:
                     while True:

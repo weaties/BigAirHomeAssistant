@@ -1,9 +1,15 @@
-# M5Stack Dial v1.1: second dash display (#144, Decision #56).
+# M5Stack Dial v1.1: second dash display (#144, Decision #56; screens and kennel
+# alarm #146, Decision #57).
 #
 # A thin MQTT client of bigair (Decision #23: no HA API, so it works while HA is
 # down). It shows only what bigair publishes; the logic that decides when a number
-# may be shown lives in m5dial/bigair_feed.h, tested in tests/dial/test_feed.cpp.
-# Turning the knob pages Fuel → Range → Economy; after 2 min it goes back to Fuel.
+# may be shown, and when the kennel alarm sounds, lives in m5dial/bigair_feed.h,
+# tested in tests/dial/test_feed.cpp.
+#
+# Knob: Fuel → Range → Economy → Trip → Battery → Energy → Kennel (wraps); after
+# 2 min without input it goes back to Fuel.
+# Short press: silence a sounding kennel alarm, else back to Fuel.
+# Long press (2 s): on Trip, reset the trip; on Kennel, toggle Dog aboard.
 #
 # Pins come from M5Stack's docs (docs.m5stack.com/en/core/M5Dial V1.1 pin map) and
 # M5Unified (POWER_HOLD GPIO46). Button, colours and encoder direction VERIFIED on
@@ -22,6 +28,7 @@ substitutions:
   wake_s: "30s"
   home_after: "2min"  # back to the Fuel page after this long without input
   button_pin: GPIO42  # VERIFIED 2026-12-13 (not in M5Stack's docs)
+  buzzer_pin: GPIO3  # M5Stack docs pin map ("beep" on G3)
   lcd_invert: "true"  # VERIFIED 2026-12-13: black background
   lcd_color_order: bgr  # VERIFIED 2026-12-13: amber shows amber
 
@@ -55,14 +62,19 @@ wifi:
 
 # No `api:`: the Dial never needs HA (Decision #23).
 mqtt:
-  broker: !secret mqtt_broker  # the Pi on the van LAN
+  broker: !secret mqtt_broker  # the Pi's van-LAN IP: ESPHome's MQTT can't resolve .local
   port: 1883
   discovery: false  # nothing to put in HA; keeps #27's no-clutter rule
   topic_prefix: bigair-dial
   on_connect:
     - lambda: bigair::feed.mqtt_connected = true;
   on_disconnect:
-    - lambda: bigair::feed.on_disconnect();
+    - lambda: |-
+        bigair::feed.on_disconnect();
+        bigair::trip.arr.reset();
+        bigair::power.arr.reset();
+        bigair::kennel.climate_arr.reset();
+        bigair::kennel.kennel_arr.reset();
   on_message:
     - topic: bigair/status
       then:
@@ -89,11 +101,51 @@ mqtt:
     - topic: bigair/van/state
       then:
         - lambda: |-
+            auto num = [&](const char *k) -> float {
+              return x[k].is<float>() ? x[k].as<float>() : NAN;
+            };
+            auto &t = bigair::trip;
+            t.trip_mi = num("trip_mi");
+            t.trip_gal = num("trip_gal");
+            t.trip_mpg = num("trip_mpg");
+            t.arr.on_message(millis());
             int s = x["sun_up"].is<bool>() ? (x["sun_up"].as<bool>() ? 1 : 0) : -1;
             if (s != id(sun_up)) {
               id(sun_up) = s;
               id(apply_backlight).execute();
             }
+    - topic: bigair/electrical/state
+      then:
+        - lambda: |-
+            auto num = [&](const char *k) -> float {
+              return x[k].is<float>() ? x[k].as<float>() : NAN;
+            };
+            auto &p = bigair::power;
+            p.soc_pct = num("house_soc_pct");
+            p.power_w = num("house_power_w");
+            p.time_to_go_min = num("house_time_to_go_min");
+            p.solar_today_wh = num("solar_today_wh");
+            p.loads_today_wh = num("loads_today_wh");
+            p.alternator_today_wh = num("alternator_today_wh");
+            p.arr.on_message(millis());
+    - topic: bigair/climate/state
+      then:
+        - lambda: |-
+            auto num = [&](const char *k) -> float {
+              return x[k].is<float>() ? x[k].as<float>() : NAN;
+            };
+            auto &k = bigair::kennel;
+            k.temp_c = num("kennel_temperature_c");
+            k.humidity_pct = num("kennel_humidity_pct");
+            k.climate_arr.on_message(millis());
+    - topic: bigair/kennel/state
+      then:
+        - lambda: |-
+            auto &k = bigair::kennel;
+            k.armed = x["armed"].is<bool>() && x["armed"].as<bool>();
+            k.on_alarm(bigair::parse_alarm(x["alarm"].as<const char *>()));
+            k.alarm_temp_c = x["temperature_c"].is<float>() ? x["temperature_c"].as<float>() : NAN;
+            k.kennel_arr.on_message(millis());
 
 globals:
   - id: sun_up
@@ -112,6 +164,13 @@ output:
   - platform: ledc
     id: backlight_pwm
     pin: GPIO9
+  - platform: ledc
+    id: buzzer_pwm
+    pin: ${buzzer_pin}
+
+rtttl:
+  output: buzzer_pwm
+  gain: 0.8
 
 light:
   - platform: monochromatic
@@ -142,6 +201,17 @@ script:
     then:
       - delay: ${home_after}
       - lvgl.page.show: fuel_page
+  - id: toast
+    mode: restart
+    parameters:
+      msg: string
+    then:
+      - lvgl.label.update:
+          id: toast_label
+          text: !lambda return msg;
+      - lvgl.widget.show: toast_label
+      - delay: 2s
+      - lvgl.widget.hide: toast_label
 
 sensor:
   - platform: rotary_encoder
@@ -170,9 +240,60 @@ binary_sensor:
       mode:
         input: true
         pullup: true
-    on_press:
-      - lvgl.page.show: fuel_page
-      - script.execute: wake
+    on_multi_click:
+      # Short press: silence a sounding kennel alarm, otherwise back to Fuel.
+      - timing:
+          - ON for at most 1s
+          - OFF for at least 0.1s
+        then:
+          - script.execute: wake
+          - if:
+              condition:
+                lambda: return bigair::kennel.should_beep(bigair::feed, millis());
+              then:
+                - lambda: bigair::kennel.ack();
+                - rtttl.stop:
+                - script.execute:
+                    id: toast
+                    msg: "Silenced"
+              else:
+                - lvgl.page.show: fuel_page
+      # Long press: the page's action. bigair decides what happens; the Dial only asks.
+      - timing:
+          - ON for at least 2s
+        then:
+          - script.execute: wake
+          - script.execute: go_home_later
+          - if:
+              condition:
+                lvgl.page.is_showing: trip_page
+              then:
+                - mqtt.publish:
+                    topic: bigair/trip/reset
+                    payload: reset
+                - script.execute:
+                    id: toast
+                    msg: "Trip reset"
+          - if:
+              condition:
+                lvgl.page.is_showing: kennel_page
+              then:
+                - if:
+                    # Toggle only from a known state, so a stale copy can't flip it wrongly.
+                    condition:
+                      lambda: |-
+                        return bigair::live(bigair::feed, bigair::kennel.kennel_arr, millis());
+                    then:
+                      - mqtt.publish:
+                          topic: bigair/kennel/armed
+                          payload: !lambda 'return bigair::kennel.armed ? "off" : "on";'
+                      - script.execute:
+                          id: toast
+                          msg: !lambda 'return bigair::kennel.armed ? "Dog aboard OFF" : "Dog aboard ON";'
+                    else:
+                      - script.execute:
+                          id: toast
+                          msg: "No kennel data"
 
 spi:
   clk_pin: GPIO6
@@ -188,9 +309,9 @@ display:
     invert_colors: ${lcd_invert}
     color_order: ${lcd_color_order}
 
-# Refresh every label once a second from the feed, so a number turns to "--" when
-# the feed stops even if no message ever arrives again.
 interval:
+  # Refresh every label once a second from the feeds, so a number turns to "--" when
+  # its topic stops even if no message ever arrives again.
   - interval: 1s
     then:
       - lvgl.label.update:
@@ -223,6 +344,78 @@ interval:
             bool ok = f.fresh(millis());
             return "30 s " + bigair::fmt(f.mpg_instant_30s, 1, ok) + "  fill " +
                    bigair::fmt(f.mpg_since_full, 1, ok);
+      # Trip (#146)
+      - lvgl.label.update:
+          id: trip_value
+          text: !lambda |-
+            auto &t = bigair::trip;
+            return bigair::fmt(t.trip_mi, 1, bigair::live(bigair::feed, t.arr, millis()));
+      - lvgl.label.update:
+          id: trip_detail
+          text: !lambda |-
+            auto &t = bigair::trip;
+            bool ok = bigair::live(bigair::feed, t.arr, millis());
+            return bigair::fmt(t.trip_gal, 1, ok) + " gal  " + bigair::fmt(t.trip_mpg, 1, ok) + " mpg";
+      # Battery
+      - lvgl.label.update:
+          id: soc_value
+          text: !lambda |-
+            auto &p = bigair::power;
+            return bigair::fmt(p.soc_pct, 0, bigair::live(bigair::feed, p.arr, millis()));
+      - lvgl.label.update:
+          id: soc_detail
+          text: !lambda |-
+            auto &p = bigair::power;
+            bool ok = bigair::live(bigair::feed, p.arr, millis());
+            return bigair::fmt_watts(p.power_w, ok) + "  " + bigair::fmt_duration_min(p.time_to_go_min, ok);
+      # Energy today
+      - lvgl.label.update:
+          id: energy_solar
+          text: !lambda |-
+            auto &p = bigair::power;
+            return "Solar " + bigair::fmt_energy(p.solar_today_wh, bigair::live(bigair::feed, p.arr, millis()));
+      - lvgl.label.update:
+          id: energy_loads
+          text: !lambda |-
+            auto &p = bigair::power;
+            return "Loads " + bigair::fmt_energy(p.loads_today_wh, bigair::live(bigair::feed, p.arr, millis()));
+      - lvgl.label.update:
+          id: energy_alt
+          text: !lambda |-
+            auto &p = bigair::power;
+            return "Alt " + bigair::fmt_energy(p.alternator_today_wh,
+                                               bigair::live(bigair::feed, p.arr, millis()));
+      # Kennel
+      - lvgl.label.update:
+          id: kennel_value
+          text: !lambda |-
+            auto &k = bigair::kennel;
+            return bigair::fmt(bigair::c_to_f(k.temp_c), 0, bigair::live(bigair::feed, k.climate_arr, millis()));
+      - lvgl.label.update:
+          id: kennel_detail
+          text: !lambda |-
+            auto &k = bigair::kennel;
+            uint32_t now = millis();
+            std::string hum = bigair::fmt(k.humidity_pct, 0, bigair::live(bigair::feed, k.climate_arr, now)) + "%";
+            if (!bigair::live(bigair::feed, k.kennel_arr, now)) return hum + "  dog --";
+            return hum + (k.armed ? "  dog aboard" : "  no dog");
+      # Kennel alarm banner on every page, over everything.
+      - lvgl.label.update:
+          id: alarm_banner
+          text: !lambda return bigair::banner_text(bigair::kennel, bigair::feed, millis());
+      - lambda: |-
+          bool on = bigair::kennel.active(bigair::feed, millis()) != bigair::KennelAlarm::kNone;
+          if (on) lv_obj_clear_flag(id(alarm_banner), LV_OBJ_FLAG_HIDDEN);
+          else lv_obj_add_flag(id(alarm_banner), LV_OBJ_FLAG_HIDDEN);
+  # The buzzer: a short chirp every 10 s while the kennel alarm sounds and isn't silenced.
+  - interval: 10s
+    then:
+      - if:
+          condition:
+            lambda: return bigair::kennel.should_beep(bigair::feed, millis());
+          then:
+            - rtttl.play: "kennel:d=8,o=6,b=200:e,c,e,c"
+            - script.execute: wake
 
 # 240×240 round: content stays inside the middle ~170 px. Big numbers in
 # Montserrat 48, labels 20+ for a glance from the driver's seat.
@@ -239,6 +432,9 @@ lvgl:
     - id: sub
       text_font: montserrat_20
       text_color: 0xFFFFFF
+    - id: hint
+      text_font: montserrat_14
+      text_color: 0x757575
   theme:
     obj:
       bg_color: 0x000000
@@ -252,6 +448,34 @@ lvgl:
           text: "OFFLINE"
           text_font: montserrat_20
           text_color: 0xFFB000
+      - label:
+          id: alarm_banner
+          align: CENTER
+          width: 240
+          text: ""
+          text_align: CENTER
+          text_font: montserrat_28
+          text_color: 0xFFFFFF
+          bg_color: 0xC62828
+          bg_opa: COVER
+          pad_top: 10
+          pad_bottom: 10
+          hidden: true
+      - label:
+          id: toast_label
+          align: CENTER
+          y: -92
+          text: ""
+          text_font: montserrat_14
+          text_color: 0x000000
+          bg_color: 0xFFB000
+          bg_opa: COVER
+          pad_left: 8
+          pad_right: 8
+          pad_top: 3
+          pad_bottom: 3
+          radius: 6
+          hidden: true
   pages:
     - id: fuel_page
       bg_color: 0x000000
@@ -271,3 +495,30 @@ lvgl:
         - label: {align: CENTER, y: -66, text: "MPG 150 mi", styles: title}
         - label: {id: mpg_value, align: CENTER, y: -14, text: "--", styles: big}
         - label: {id: mpg_detail, align: CENTER, y: 38, text: "30 s --  fill --", styles: sub}
+    - id: trip_page
+      bg_color: 0x000000
+      widgets:
+        - label: {align: CENTER, y: -66, text: "TRIP mi", styles: title}
+        - label: {id: trip_value, align: CENTER, y: -14, text: "--", styles: big}
+        - label: {id: trip_detail, align: CENTER, y: 38, text: "-- gal  -- mpg", styles: sub}
+        - label: {align: CENTER, y: 98, text: "hold: reset", styles: hint}
+    - id: battery_page
+      bg_color: 0x000000
+      widgets:
+        - label: {align: CENTER, y: -66, text: "BATTERY %", styles: title}
+        - label: {id: soc_value, align: CENTER, y: -14, text: "--", styles: big}
+        - label: {id: soc_detail, align: CENTER, y: 38, text: "-- W  --", styles: sub}
+    - id: energy_page
+      bg_color: 0x000000
+      widgets:
+        - label: {align: CENTER, y: -66, text: "TODAY", styles: title}
+        - label: {id: energy_solar, align: CENTER, y: -30, text: "Solar -- Wh", styles: sub}
+        - label: {id: energy_loads, align: CENTER, y: 0, text: "Loads -- Wh", styles: sub}
+        - label: {id: energy_alt, align: CENTER, y: 30, text: "Alt -- Wh", styles: sub}
+    - id: kennel_page
+      bg_color: 0x000000
+      widgets:
+        - label: {align: CENTER, y: -66, text: "KENNEL °F", styles: title}
+        - label: {id: kennel_value, align: CENTER, y: -14, text: "--", styles: big}
+        - label: {id: kennel_detail, align: CENTER, y: 38, text: "--%  dog --", styles: sub}
+        - label: {align: CENTER, y: 98, text: "hold: dog aboard", styles: hint}

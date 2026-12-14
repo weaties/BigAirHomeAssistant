@@ -17,7 +17,7 @@ A separate device with a separate path. The round Dial runs ESPHome
 server. Its rule for showing a number (two arrivals within 15 s, bigair online, not
 stale) is `esphome/m5dial/bigair_feed.h`, tested by `tests/dial/test_feed.cpp`.
 Changing its layout means a reflash (OTA). Bring-up and UNVERIFIED items:
-`docs/hardware/m5dial.md`. Keys renamed on the fuel topic break the Dial too.
+`docs/hardware/m5dial.md`. Since #146 it also reads `bigair/electrical/state`, `bigair/climate/state` and `bigair/kennel/state`, and it publishes `bigair/trip/reset` and `bigair/kennel/armed` on a long press. Renaming a key on any of those topics breaks the Dial too.
 
 ## The pieces
 
