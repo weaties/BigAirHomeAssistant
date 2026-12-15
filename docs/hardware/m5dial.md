@@ -52,7 +52,7 @@ without input it goes back to Range, so a glance finds it. Clockwise from Range:
 |---|---|---|---|
 | Range (home) | range, mi | band (pessimistic–optimistic, #142) | |
 | Kennel | kennel °F | humidity, Athena aboard | **toggle Athena aboard** |
-| Battery | house state of charge, % | net watts (+ charging), time to go | |
+| Battery | house state of charge, % | net watts (+ charging), time to go; engine time to 100 % after expected loads (#152) | |
 | Energy | Solar / Loads / Alt Wh today | | |
 | Trip (#146) | trip miles | trip gallons, trip mpg | **reset the trip** |
 | Economy | rolling mpg (150 mi) | 30 s mpg, mpg since the last fill | |

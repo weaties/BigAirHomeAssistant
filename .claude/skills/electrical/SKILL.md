@@ -92,6 +92,14 @@ VERIFIED criteria are in `docs/pid-register.md`.
     rewritten every minute, so it always holds the day's running total;
   - HA sensors "House loads", "Alternator power", "Loads today", "Battery charged/used
     today", "Alternator today", "Solar to battery today".
+- **Engine charge time to 100 % (#152, `charge_time.py`, Decision #58):** Ah below full
+  (BMV consumed Ah) ÷ (learned Orion output − 3 h mean loads). The Orion output is
+  learned only in **bulk**, as battery + held loads − solar current, and persisted in
+  `energy_state.json` under `charge`. `engine_charge_status` says why the minutes are
+  null: `learning`, `no_loads`, `loads_exceed`, `unknown` (BMV silent), or `full`.
+  Underestimates the absorption tail. If the Orion's current limit is changed in
+  VictronConnect, the mean relearns over about 30 min of bulk; to start over, delete
+  `charge` from the state file with bigair stopped.
 - **Dashboard:** Grafana `bigair-energy` (phone-friendly, `?kiosk`): now, today, power
   flows, SOC and voltage, daily bars and a table.
 

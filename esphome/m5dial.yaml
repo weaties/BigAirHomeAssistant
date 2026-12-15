@@ -139,6 +139,10 @@ mqtt:
             p.solar_today_wh = num("solar_today_wh");
             p.loads_today_wh = num("loads_today_wh");
             p.alternator_today_wh = num("alternator_today_wh");
+            p.engine_charge_min = num("engine_charge_min");
+            p.engine_charge_status = x["engine_charge_status"].is<const char *>()
+                                         ? x["engine_charge_status"].as<const char *>()
+                                         : "";
             p.arr.on_message(millis());
     - topic: bigair/climate/state
       then:
@@ -405,6 +409,12 @@ interval:
             auto &p = bigair::power;
             bool ok = bigair::live(bigair::feed, p.arr, millis());
             return bigair::fmt_watts(p.power_w, ok) + "  " + bigair::fmt_duration_min(p.time_to_go_min, ok);
+      - lvgl.label.update:
+          id: engine_charge
+          text: !lambda |-
+            auto &p = bigair::power;
+            return bigair::fmt_engine_charge(p.engine_charge_min, p.engine_charge_status,
+                                             bigair::live(bigair::feed, p.arr, millis()));
       # Energy today
       - lvgl.label.update:
           id: energy_solar
@@ -485,6 +495,9 @@ lvgl:
     - id: hint
       text_font: montserrat_14
       text_color: 0x757575
+    - id: note  # a small value, brighter than a hint (#152)
+      text_font: montserrat_14
+      text_color: 0xBDBDBD
   theme:
     obj:
       bg_color: 0x000000
@@ -572,6 +585,7 @@ lvgl:
         - label: {align: CENTER, y: -66, text: "BATTERY %", styles: title}
         - label: {id: soc_value, align: CENTER, y: -14, text: "--", styles: big}
         - label: {id: soc_detail, align: CENTER, y: 38, text: "-- W  --", styles: sub}
+        - label: {id: engine_charge, align: CENTER, y: 58, text: "engine --", styles: note}
     - id: energy_page
       bg_color: 0x000000
       widgets:

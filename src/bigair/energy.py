@@ -1,5 +1,8 @@
 """Daily energy by source and by load, from the Victron readings (#113).
 
+It also feeds the engine charge-time estimate (#152, charge_time.py) with each
+battery-monitor reading, and keeps its learned state in the same state file.
+
 Integrated in bigair rather than Grafana, on the edge's monotonic clock (#107), and
 never across a gap over `MAX_GAP_S`. Grafana's integral() would interpolate straight
 across an overnight power-off.
@@ -20,6 +23,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, time, tzinfo
 from typing import TYPE_CHECKING, Any
 
+from bigair.charge_time import EngineCharge
 from bigair.influx_io import Point
 
 if TYPE_CHECKING:
@@ -71,6 +75,8 @@ class EnergyMeter:
         self._last_ts: datetime | None = None
         if saved and isinstance(saved.get("today"), dict):
             self.today = DayTotals(**saved["today"])
+        charge = saved.get("charge") if saved else None
+        self.charge = EngineCharge(charge if isinstance(charge, dict) else None)  # #152
 
     def update(self, s: VictronSample) -> None:
         if s.device == "mppt":
@@ -89,6 +95,14 @@ class EnergyMeter:
         self._last = _Last(s.mono_s, flows)
         self._last_ts = s.ts
         self.flows = flows
+        mppt = self._fresh(self._solar, s.mono_s)
+        dcdc = self._fresh(self._dcdc, s.mono_s)
+        self.charge.update(
+            s,
+            flows,
+            None if mppt is None else mppt.current_a,
+            None if dcdc is None else dcdc.state,
+        )
 
     def _fresh(self, other: VictronSample | None, now_mono: float) -> VictronSample | None:
         return other if other is not None and now_mono - other.mono_s <= FRESH_S else None
@@ -135,7 +149,7 @@ class EnergyMeter:
             self.today = DayTotals(day=day)
 
     def to_state(self) -> dict[str, Any]:
-        return {"today": asdict(self.today)}
+        return {"today": asdict(self.today), "charge": self.charge.to_state()}
 
     def day_point(self, totals: DayTotals | None = None) -> Point:
         """Running totals for a day, stamped at its local midnight, so rewriting it

@@ -42,7 +42,8 @@ mpg_instant_30s, fuel_rate_gph, stale, calibrating
 - electrical (tag device: bmv, mppt, dcdc; every 10 s): voltage_v, current_a, power_w, \
 soc_pct, consumed_ah, time_to_go_s (bmv); pv_power_w, yield_today_wh, state (mppt); \
 input_voltage_v, state, off_reason (dcdc)
-- electrical device=house: loads_w, alternator_w, estimated (bigair-derived)
+- electrical device=house: loads_w, alternator_w, estimated, engine_charge_s, \
+orion_output_a, expected_loads_w (bigair-derived)
 - load (tag circuit: fan, webasto, lights, internet, inverter, pi): current_a, voltage_v, power_w
 - climate (tag location: kennel, bed; cabin before 2026-12-12; about once a minute \
 at most): temperature_c, humidity_pct, battery_pct

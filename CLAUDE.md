@@ -212,7 +212,7 @@ tag with trip IDs, prices, coordinates or free text.
 | `driver` | raw | `source` (wican, can) | `throttle_pct`, `cruise_active`, `cruise_set_mph`, `brake_active` |
 | `fuel` | raw | `method` (fuel_rate, maf_faer, maf_fixed) | `tank_gal`, `engine_used_gal`, `heater_used_gal`, `range_mi`, `range_low_mi`, `range_high_mi` (band, #142), `mpg_rolling`, `mpg_instant_30s`, `fuel_rate_gph`, `stale`, `calibrating` |
 | `heater` | raw | `method` (wbus_pulses, runtime_datasheet, current) | `running`, `power_level`, `pump_hz`, `fuel_gph`, `used_gal` |
-| `electrical` | raw | `device` (bmv, mppt, dcdc, house) | `voltage_v`, `current_a`, `power_w`, `soc_pct`, `consumed_ah`, `time_to_go_s`, `alarm`, `aux_voltage_v`, `midpoint_voltage_v`, `temperature_c` (bmv); `pv_power_w`, `yield_today_wh`, `load_current_a` (mppt); `input_voltage_v`, `off_reason` (dcdc); `state`, `charger_error` (mppt, dcdc); `loads_w`, `alternator_w`, `estimated` (house: bigair's derived flows, #113) |
+| `electrical` | raw | `device` (bmv, mppt, dcdc, house) | `voltage_v`, `current_a`, `power_w`, `soc_pct`, `consumed_ah`, `time_to_go_s`, `alarm`, `aux_voltage_v`, `midpoint_voltage_v`, `temperature_c` (bmv); `pv_power_w`, `yield_today_wh`, `load_current_a` (mppt); `input_voltage_v`, `off_reason` (dcdc); `state`, `charger_error` (mppt, dcdc); `loads_w`, `alternator_w`, `estimated` (house: bigair's derived flows, #113); `engine_charge_s`, `orion_output_a`, `expected_loads_w` (house: engine time to 100 %, #152) |
 | `climate` | raw | `location` (kennel, bed; cabin before 2026-12-12) | `temperature_c`, `humidity_pct`, `battery_pct`: one point per new BTHome reading, about once a minute at most per sensor (#126, #133) |
 | `load` | raw | `circuit` (fan, webasto, lights, internet, inverter, pi) | `current_a`, `voltage_v`, `power_w` |
 | `track` | history | `source` (gps_bt) | `lat`, `lon`, `alt_m`, `speed_mph`, `heading_deg`, `mpg_30s`, `grade_pct`, `hdop`, `trip_id` |
@@ -737,6 +737,18 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     and `bigair/kennel/armed`. A reset trip still restarts after a 30-min park. Every
     topic the Dial reads gets #56's two-arrivals freshness rule. No Influx change: the
     alarm isn't recorded as history.
+58. **2026-12-15 — Engine time to 100 % is learned, never from the datasheet** (Dan's
+    request, #152). `charge_time.py`: time = the BMV's Ah below full ÷ (Orion output −
+    expected loads). Solar is left out (engine alone). The Orion's record has no current,
+    so its output is learned on the van during **bulk** only (battery + held loads −
+    solar current; 30 min exponential mean, kept in `energy_state.json`), and the
+    estimate reads `learning` until 5 min of bulk has been seen, not the 30 A rating.
+    Expected loads are the 3 h time-weighted mean of energy.py's loads (≥ 30 min of it,
+    no gap bridged). Loads at or above the Orion's output read `loads_exceed`, never a
+    huge number. Known bias: the absorption tail near 100 % charges below bulk current,
+    so the last few percent take longer than shown. HA (Van → House power), Grafana
+    `bigair-energy` and the Dial's Battery page show it; Influx gets `engine_charge_s`,
+    `orion_output_a` and `expected_loads_w` on `electrical,device=house`.
 58. **2026-12-14 — The Dial's home page is Range** (Dan's request, #148; amends #56's
     "goes back to Fuel"). Kennel is one click clockwise and Fuel one click
     counter-clockwise: Range → Kennel → Battery → Energy → Trip → Economy → Fuel,
