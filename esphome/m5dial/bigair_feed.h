@@ -124,6 +124,8 @@ struct TripFeed {  // bigair/van/state
 struct PowerFeed {  // bigair/electrical/state; bigair nulls a device silent for 2 min
   float soc_pct = NAN, power_w = NAN, time_to_go_min = NAN;
   float solar_today_wh = NAN, loads_today_wh = NAN, alternator_today_wh = NAN;
+  float engine_charge_min = NAN;  // #152: engine alone to 100 %, after expected loads
+  std::string engine_charge_status;  // ok, full, learning, no_loads, loads_exceed, unknown
   Arrivals arr;
 };
 
@@ -187,6 +189,14 @@ inline std::string fmt_duration_min(float minutes, bool show) {
   if (m < 60) return std::to_string(m) + " min";
   if (m < 48 * 60) return std::to_string(m / 60) + "h " + std::to_string(m % 60) + "m";
   return std::to_string(m / 1440) + "d " + std::to_string((m % 1440) / 60) + "h";
+}
+
+// Engine to 100 % (#152): "engine 2h 23m", "engine: full", "engine: loads > charge".
+inline std::string fmt_engine_charge(float minutes, const std::string &status, bool show) {
+  if (show && status == "full") return "engine: full";
+  if (show && status == "loads_exceed") return "engine: loads > charge";
+  if (show && status == "learning") return "engine: learning";
+  return "engine " + fmt_duration_min(minutes, show);
 }
 
 // "292 Wh", "1.23 kWh".

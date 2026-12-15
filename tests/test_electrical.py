@@ -165,3 +165,33 @@ def test_with_a_meter_bmv_points_bring_house_flows_and_daily_energy() -> None:
     assert p["energy_estimated"] is False
     assert p["loads_today_wh"] == 0.0  # a single reading integrates nothing
     assert json.loads(t.state_payload(mono_now=100 + STALE_AFTER_S + 1))["loads_w"] is None
+
+
+def test_engine_charge_time_in_payload_and_house_point() -> None:
+    """#152: Orion 25 A learned, loads 55.2 W at 13.27 V (4.16 A): 20.84 A net.
+    1.7 Ah below full → 1.7 / 20.84 h = 4.9 min."""
+    from zoneinfo import ZoneInfo
+
+    from bigair.energy import EnergyMeter
+
+    meter = EnergyMeter(
+        ZoneInfo("America/Los_Angeles"),
+        {"charge": {"orion_output_a": 25.0, "orion_bulk_s": 3600.0}},
+    )
+    t = ElectricalTracker(meter)
+    points = []
+    for sec in range(0, 1861, 30):
+        t.update(_mppt(sec))
+        t.update(_dcdc(sec))
+        points = t.update(_bmv(sec))
+    house = next(p for p in points if p.tags.get("device") == "house").fields
+    assert house["engine_charge_s"] == pytest.approx(1.7 / (25 - 55.2 / 13.27) * 3600, abs=0.1)
+    assert house["orion_output_a"] == 25.0
+    p = json.loads(t.state_payload(mono_now=100 + 1860))
+    assert p["engine_charge_min"] == 5
+    assert p["engine_charge_status"] == "ok"
+    assert p["orion_output_a"] == 25.0
+    assert p["expected_loads_w"] == 55
+    stale = json.loads(t.state_payload(mono_now=100 + 1860 + STALE_AFTER_S + 1))
+    assert stale["engine_charge_min"] is None
+    assert stale["engine_charge_status"] == "unknown"

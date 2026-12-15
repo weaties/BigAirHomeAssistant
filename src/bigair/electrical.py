@@ -9,6 +9,7 @@ quiet reads as unknown, never as its last value.
 With an EnergyMeter (#113) it also writes the derived house flows (`electrical`,
 device=house: loads_w, alternator_w) with each battery-monitor point, plus today's
 running energy totals (`energy`) every minute and once more when the day rolls over.
+The same house point carries the engine charge time to 100 % (#152, charge_time.py).
 """
 
 from __future__ import annotations
@@ -57,7 +58,14 @@ class ElectricalTracker:
         "battery_in_today_wh",
         "battery_out_today_wh",
     )
-    KEYS: ClassVar[tuple[str, ...]] = (*_MAP, *ENERGY_KEYS)
+    # Engine charge time to 100 % (#152): status says why the minutes are null.
+    CHARGE_KEYS: ClassVar[tuple[str, ...]] = (
+        "engine_charge_min",
+        "engine_charge_status",
+        "orion_output_a",
+        "expected_loads_w",
+    )
+    KEYS: ClassVar[tuple[str, ...]] = (*_MAP, *ENERGY_KEYS, *CHARGE_KEYS)
 
     def __init__(self, meter: EnergyMeter | None = None) -> None:
         self.latest: dict[str, VictronSample] = {}
@@ -90,7 +98,14 @@ class ElectricalTracker:
         )
         if self.meter is not None and s.device == "bmv":
             f = self.meter.flows
-            house = {"loads_w": f.loads_w, "alternator_w": f.alternator_w}
+            est = self.meter.charge.estimate(s.mono_s)
+            house = {
+                "loads_w": f.loads_w,
+                "alternator_w": f.alternator_w,
+                "engine_charge_s": None if est.minutes is None else est.minutes * 60,
+                "orion_output_a": est.orion_a,
+                "expected_loads_w": est.loads_w,
+            }
             if any(v is not None for v in house.values()):
                 fields_ = {k: round(v, 1) for k, v in house.items() if v is not None}
                 points.append(
@@ -126,6 +141,16 @@ class ElectricalTracker:
             if bmv is None or mono_now - bmv.mono_s > STALE_AFTER_S:
                 energy.update(loads_w=None, alternator_w=None)  # live flows go unknown
         out.update(energy)
+        charge: dict[str, object] = dict.fromkeys(self.CHARGE_KEYS)
+        if self.meter is not None:
+            est = self.meter.charge.estimate(mono_now)
+            charge.update(
+                engine_charge_min=None if est.minutes is None else round(est.minutes),
+                engine_charge_status=est.status,
+                orion_output_a=None if est.orion_a is None else round(est.orion_a, 1),
+                expected_loads_w=None if est.loads_w is None else round(est.loads_w),
+            )
+        out.update(charge)
         return json.dumps(out, sort_keys=True)
 
 

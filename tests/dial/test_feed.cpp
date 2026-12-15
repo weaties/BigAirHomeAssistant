@@ -151,6 +151,13 @@ int main() {
   CHECK(fmt_duration_min(4322, true) == "3d 0h");
   CHECK(fmt_duration_min(NAN, true) == "--");
   CHECK(fmt_duration_min(100, false) == "--");
+  CHECK(fmt_engine_charge(143, "ok", true) == "engine 2h 23m");
+  CHECK(fmt_engine_charge(0, "full", true) == "engine: full");
+  CHECK(fmt_engine_charge(NAN, "loads_exceed", true) == "engine: loads > charge");
+  CHECK(fmt_engine_charge(NAN, "learning", true) == "engine: learning");
+  CHECK(fmt_engine_charge(NAN, "unknown", true) == "engine --");
+  CHECK(fmt_engine_charge(143, "ok", false) == "engine --");
+  CHECK(fmt_engine_charge(0, "full", false) == "engine --");
   CHECK(fmt_energy(292.2f, true) == "292 Wh");
   CHECK(fmt_energy(1234.0f, true) == "1.23 kWh");
   CHECK(fmt_energy(NAN, true) == "-- Wh");

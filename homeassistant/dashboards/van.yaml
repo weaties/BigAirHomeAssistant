@@ -408,6 +408,30 @@ views:
             color: blue
             grid_options:
               columns: 6
+          # #152: engine alone, after expected loads; the status says why it's unknown.
+          - type: tile
+            entity: sensor.bigair_van_engine_charge_to_full
+            name: Engine to 100 %
+            icon: mdi:battery-clock
+            color: blue
+            vertical: true
+            grid_options:
+              columns: 4
+          - type: tile
+            entity: sensor.bigair_van_engine_charge_status
+            name: Estimate
+            color: blue
+            vertical: true
+            grid_options:
+              columns: 4
+          - type: tile
+            entity: sensor.bigair_van_expected_house_loads
+            name: Expected loads
+            icon: mdi:lightning-bolt-outline
+            color: purple
+            vertical: true
+            grid_options:
+              columns: 4
           - type: markdown
             text_only: true
             content: >-

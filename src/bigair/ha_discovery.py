@@ -173,6 +173,19 @@ ELECTRICAL_SENSORS = (
             ("battery_out_today_wh", "Battery used today"),
         )
     ),
+    # Engine charge time to 100 % (#152): null with a reason in the status sensor.
+    _Sensor("engine_charge_min", "Engine charge to full", "min", 0, "duration", state_topic=_E),
+    _Sensor(
+        "engine_charge_status",
+        "Engine charge status",
+        "",
+        0,
+        icon="mdi:battery-clock",
+        state_topic=_E,
+        numeric=False,
+    ),
+    _Sensor("orion_output_a", "Alternator charger current", "A", 1, "current", state_topic=_E),
+    _Sensor("expected_loads_w", "Expected house loads", "W", 0, "power", state_topic=_E),
 )
 
 # Temperature and humidity from BTHome sensors (#126). A location here gets HA sensors;

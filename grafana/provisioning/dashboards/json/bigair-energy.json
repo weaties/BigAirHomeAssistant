@@ -458,6 +458,135 @@
       "description": "Estimated: net \u2212 solar + held loads, while the Orion charges."
     },
     {
+      "id": 20,
+      "type": "stat",
+      "title": "Engine to 100 %",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx-van-raw"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx-van-raw"
+          },
+          "rawQuery": true,
+          "resultFormat": "time_series",
+          "query": "SELECT last(\"engine_charge_s\") FROM \"electrical\" WHERE \"device\" = 'house' AND time > now() - 5m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "noValue": "No estimate",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "description": "Engine alone (#152): Ah below full \u00f7 (Orion output learned in bulk \u2212 expected loads). Blank until the Orion's output has been learned or with under 30 min of loads. The last few percent (absorption) take longer."
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Expected loads",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx-van-raw"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx-van-raw"
+          },
+          "rawQuery": true,
+          "resultFormat": "time_series",
+          "query": "SELECT last(\"expected_loads_w\") FROM \"electrical\" WHERE \"device\" = 'house' AND time > now() - 5m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "noValue": "No fresh data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "description": "Mean house loads over the last 3 h (#152), the loads the engine charge time allows for."
+    },
+    {
       "id": 8,
       "type": "row",
       "title": "Today",
@@ -466,7 +595,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 9
+        "y": 13
       },
       "panels": []
     },
@@ -482,7 +611,7 @@
         "h": 4,
         "w": 8,
         "x": 0,
-        "y": 10
+        "y": 14
       },
       "targets": [
         {
@@ -547,7 +676,7 @@
         "h": 4,
         "w": 8,
         "x": 8,
-        "y": 10
+        "y": 14
       },
       "targets": [
         {
@@ -611,7 +740,7 @@
         "h": 4,
         "w": 8,
         "x": 16,
-        "y": 10
+        "y": 14
       },
       "targets": [
         {
@@ -676,7 +805,7 @@
         "h": 4,
         "w": 12,
         "x": 0,
-        "y": 14
+        "y": 18
       },
       "targets": [
         {
@@ -740,7 +869,7 @@
         "h": 4,
         "w": 12,
         "x": 12,
-        "y": 14
+        "y": 18
       },
       "targets": [
         {
@@ -801,7 +930,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 22
       },
       "panels": []
     },
@@ -817,7 +946,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 19
+        "y": 23
       },
       "interval": "30s",
       "maxDataPoints": 500,
@@ -964,7 +1093,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 28
+        "y": 32
       },
       "interval": "1m",
       "maxDataPoints": 500,
@@ -1074,7 +1203,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 36
+        "y": 40
       },
       "panels": []
     },
@@ -1091,7 +1220,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 41
       },
       "timeFrom": "14d",
       "targets": [
@@ -1209,7 +1338,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 51
       },
       "timeFrom": "30d",
       "targets": [
