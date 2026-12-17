@@ -481,4 +481,18 @@ Dated, newest last. Supersede an entry by adding a new one that names it.
     once and asks "Dog aboard? hold to arm" for 60 s. The Dial owns this (in
     `bigair_feed.h`), because it's a prompt, not a decision: arming still goes through
     bigair.
-
+65\. **2026-12-17 — Interim heater fuel from the battery monitor, counted at the datasheet
+    maximum** (Dan's choice, #137; until the heater node #160 measures it). `heater.py`
+    opens a session only on a **glow-plug start** in the house load current: ≥ 4.5 A above
+    the load of the previous 200 s, holding ≥ 4.0 A above it for 80–240 s. The fridge
+    (Dan: the only other 1–2 A parked load) has a smaller start bump that lasts under a
+    minute, so it never opens one. While open, fuel counts at **0.24 L/h (0.0634 gal/h)**,
+    the top of the Air Top 2000 STC D's VERIFIED range, so the tank errs toward empty.
+    Pauses under 30 min between restarts count. Drives (Orion charging, loads unknown)
+    keep the session open but count nothing. A data gap ends it. Replayed over December
+    2026 it gives 1.36× and 1.41× the two full-to-full shortfalls (3.39 and 1.40 gal), so
+    about 0.045 gal/h was the real average, mid-range. Fridge-only days give 0. It goes
+    into `heater_used_gal` (checkpointed like engine fuel, so late-confirmed fills split it
+    at the pump time) and to `heater,method=bmv_estimate`. Misses: a heater started while
+    driving or running when bigair starts is found at its next glow restart. Revisit the
+    rate if more intervals keep landing near 1.4×, and drop it when #160 counts pump strokes.

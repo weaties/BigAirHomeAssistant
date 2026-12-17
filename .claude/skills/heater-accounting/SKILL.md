@@ -18,6 +18,21 @@ OBD doesn't include it, so `tank_gal` must subtract `heater_used_gal`
 | Fuel pump volume per stroke | UNVERIFIED | Datasheet, or a bench measurement (pump N strokes into a graduated cylinder) |
 | W-Bus messages for status, power and pump frequency | UNVERIFIED | Community W-Bus docs and ESPHome projects as leads; confirm on this heater |
 
+## Interim: the battery monitor (live, #137, Decision #65)
+
+Until the node (#160) is built, `heater.py`'s `HeaterEstimator` finds the heater in
+energy.py's house loads (A) and counts fuel at the datasheet maximum. Signatures from
+the December 2026 data, baseline about 0.6 A:
+
+- **Glow start:** +5.2 to +5.7 A for 105–155 s. Restarts glow again, every 30–60 min
+  while the heater cycles.
+- **Running:** +1.1 to +3.4 A (high right after a start); **pause:** about +0.5 A.
+- **Fridge:** +2.3 to +2.5 A for up to ~70 min (2 h on a warm-up), with a start bump
+  to about +3.7 A for under 60 s. Never a glow.
+
+To check the estimate, replay Influx `electrical` (bmv, mppt, dcdc) through the
+estimator and compare with full-to-full shortfalls (pump − engine model).
+
 ## Measurement options (preferred first)
 
 1. **W-Bus from an ESP32 (ESPHome).** W-Bus is a single-wire, K-line-style
