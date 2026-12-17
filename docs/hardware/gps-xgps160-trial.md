@@ -2,9 +2,9 @@
 
 Dan already owns a Dual XGPS160. Before buying a USB receiver, find out whether
 it can be the van's GPS (track points every 5 s) and clock source (chrony via
-gpsd, CLAUDE.md Decision #24 and issue #22).
+gpsd, docs/decisions.md Decision #24 and issue #22).
 
-**Status (2026-11-19): adopted** (CLAUDE.md Decision #28). Steps 1–4 and
+**Status (2026-11-19): adopted** (docs/decisions.md Decision #28). Steps 1–4 and
 robustness tests 5a (Pi reboot) and 5b (receiver power cycle) passed on the
 Pi; results are in `docs/scans/2026-11-19-xgps160-trial.md`. Tests 5d–f are
 still open.
@@ -108,7 +108,7 @@ Run each one and record pass/fail:
 
 ### 6. Make it permanent
 
-gpsd runs on the Pi host (CLAUDE.md Decision #28), set up by the bootstrap:
+gpsd runs on the Pi host (docs/decisions.md Decision #28), set up by the bootstrap:
 
 1. Pair once (step 1). Then stop any hand-started gpsd and release the
    manual binding: `sudo pkill -x gpsd; sudo rfcomm release 0`.
@@ -125,6 +125,6 @@ gpsd runs on the Pi host (CLAUDE.md Decision #28), set up by the bootstrap:
    time to first fix, and the channel number. Don't include the MAC or any
    positions.
 2. Update the GPS row in `docs/pid-register.md` → Devices.
-3. Tick the GPS item in issue #20. If it's adopted, add a CLAUDE.md Decision
+3. Tick the GPS item in issue #20. If it's adopted, add a docs/decisions.md Decision
    ("Bluetooth GPS instead of USB, because …"). If it's rejected, note why and
    order the USB fallback.

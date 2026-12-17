@@ -117,7 +117,7 @@ cd ~/BigAirHomeAssistant && git pull && ./deploy/bootstrap.sh
 
 ## The van Wi-Fi (`bigair`)
 
-A router in the van provides SSID **`bigair`** (CLAUDE.md Decision #31). The
+A router in the van provides SSID **`bigair`** (docs/decisions.md Decision #31). The
 Pi keeps both profiles; the bootstrap never touches networking. Save the van
 profile **without switching to it** (works even when the router is off):
 
@@ -151,7 +151,7 @@ must not depend on tailscaled.
 
 ## Moving from SD card to SSD
 
-InfluxDB writes constantly and SD cards wear out (CLAUDE.md Decisions #6,
+InfluxDB writes constantly and SD cards wear out (docs/decisions.md Decisions #6,
 #25 and #51). **Done 2026-11-28:** the Pi now boots from a Micron 2550
 256 GB NVMe on a PCIe HAT, and the SD card is removed. The steps below are
 the ones that worked. The whole copy took about 6 minutes for 17 GB, and the
