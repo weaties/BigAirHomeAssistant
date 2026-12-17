@@ -98,9 +98,11 @@ class _Msg:
 
 
 class _Client:
-    def __init__(self, host: str, port: int, payloads: list[bytes]) -> None:
+    def __init__(self, host: str, port: int, payloads: list[bytes], **kw: object) -> None:
         self._payloads = payloads
         self.subscribed: list[str] = []
+        self.kw = kw
+        self.published: list[tuple[str, str]] = []
 
     async def __aenter__(self) -> _Client:
         return self
@@ -110,6 +112,9 @@ class _Client:
 
     async def subscribe(self, topic: str) -> None:
         self.subscribed.append(topic)
+
+    async def publish(self, topic: str, payload: str, **kw: object) -> None:
+        self.published.append((topic, payload))
 
     @property
     def messages(self) -> AsyncIterator[_Msg]:
@@ -122,12 +127,38 @@ class _Client:
 
 
 async def test_read_retained(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(mqtt_io.aiomqtt, "Client", lambda h, p: _Client(h, p, [b'{"x":1}']))
+    monkeypatch.setattr(mqtt_io.aiomqtt, "Client", lambda h, p, **kw: _Client(h, p, [b'{"x":1}']))
     assert await mqtt_io.read_retained("h", 1883, "t") == b'{"x":1}'
 
 
+async def test_read_retained_logs_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#19: the broker rejects anonymous clients once every client has a login."""
+    made: list[_Client] = []
+
+    def client(h: str, p: int, **kw: object) -> _Client:
+        made.append(_Client(h, p, [b"{}"], **kw))
+        return made[-1]
+
+    monkeypatch.setattr(mqtt_io.aiomqtt, "Client", client)
+    await mqtt_io.read_retained("h", 1883, "t", username="planner", password="pw")
+    assert made[0].kw == {"username": "planner", "password": "pw"}
+
+
+async def test_publish_once_logs_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    made: list[_Client] = []
+
+    def client(h: str, p: int, **kw: object) -> _Client:
+        made.append(_Client(h, p, [], **kw))
+        return made[-1]
+
+    monkeypatch.setattr(mqtt_io.aiomqtt, "Client", client)
+    await mqtt_io.publish_once("h", 1883, "t", "x", username="planner", password="pw")
+    assert made[0].kw == {"username": "planner", "password": "pw"}
+    assert made[0].published == [("t", "x")]
+
+
 async def test_read_retained_times_out(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(mqtt_io.aiomqtt, "Client", lambda h, p: _Client(h, p, []))
+    monkeypatch.setattr(mqtt_io.aiomqtt, "Client", lambda h, p, **kw: _Client(h, p, []))
     assert await mqtt_io.read_retained("h", 1883, "t", timeout_s=0.05) is None
 
 

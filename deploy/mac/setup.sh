@@ -47,7 +47,7 @@ setkey() {  # setkey NAME VALUE: replace NAME=... in the env file
 for arg in "$@"; do
   case "$arg" in
     --copy-keys)
-      for k in GOOGLE_MAPS_API_KEY EIA_API_KEY ANTHROPIC_API_KEY RESTIC_PASSWORD; do
+      for k in GOOGLE_MAPS_API_KEY EIA_API_KEY ANTHROPIC_API_KEY RESTIC_PASSWORD MQTT_PLANNER_PASSWORD; do
         # shellcheck disable=SC2029  # $k is meant to expand on this side
         v="$(ssh bigair-ha "grep '^$k=' ~/BigAirHomeAssistant/deploy/.env | cut -d= -f2-" || true)"
         [[ -n "$v" ]] && setkey "$k" "$v"
@@ -109,6 +109,9 @@ add EIA_API_KEY "${EIA_API_KEY:-}"
 add ANTHROPIC_API_KEY "${ANTHROPIC_API_KEY:-}"
 add CLAUDE_MONTHLY_CAP_USD "${CLAUDE_MONTHLY_CAP_USD:-5}"
 add PLANNER_DAILY_LIMIT "${PLANNER_DAILY_LIMIT:-20}"
+# The tank comes from the Pi's broker as the planner login (#19).
+add MQTT_USERNAME planner
+add MQTT_PASSWORD "${MQTT_PLANNER_PASSWORD:-}"
 add POI_DIR "${POI_DIR:-}"
 add OBSIDIAN_VAULT "${OBSIDIAN_VAULT:-}"
 add OBSIDIAN_POI_FOLDER "${OBSIDIAN_POI_FOLDER:-}"

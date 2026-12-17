@@ -1,0 +1,33 @@
+# Mosquitto topic limits, one block per login (#19, Decision #67). deploy/bootstrap.sh
+# copies this to volumes/mosquitto/auth/acl. While MQTT_ALLOW_ANONYMOUS=true it puts
+# `topic readwrite #` above the first user line, for clients not moved over yet.
+# A denied publish is dropped silently, so tests/test_mqtt_acl.py checks every topic
+# the code, HA packages and Dial firmware use. Add a topic there and here together.
+
+# bigair's fuel service: all of its state, HA discovery, and the commands it acts on.
+user bigair
+topic readwrite bigair/#
+topic write homeassistant/#
+
+# The trip planner (Pi and the Mac copy): reads the tank, sends the evening briefing.
+user planner
+topic read bigair/#
+topic write bigair/claude/briefing
+
+# Home Assistant: discovery, its birth message, bigair's state, and the commands its
+# buttons, switch and fill-up form send.
+user homeassistant
+topic readwrite homeassistant/#
+topic read bigair/#
+topic write bigair/fill_up/manual
+topic write bigair/fill_up/response
+topic write bigair/kennel/armed
+topic write bigair/trip/reset
+
+# The M5 Dial (ESPHome): bigair's state, Athena aboard and trip reset, and its own
+# status and log topics under topic_prefix.
+user dial
+topic read bigair/#
+topic write bigair/kennel/armed
+topic write bigair/trip/reset
+topic readwrite bigair-dial/#

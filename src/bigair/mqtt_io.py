@@ -6,6 +6,9 @@ publish the fuel state every few seconds (retained, display copy only —
 Decision #22) and fill candidates as they come. Reconnects forever; the fuel
 model keeps integrating while the broker is away. On shutdown it publishes
 offline itself, because a clean disconnect never fires the will.
+
+Each service logs in with its own username (#19, Decision #67); the broker's ACL
+limits it to its own topics. No username = anonymous, for development only.
 """
 
 from __future__ import annotations
@@ -44,11 +47,16 @@ async def run_mqtt(
     extra_states: Callable[[], list[tuple[str, str]]] = list,
     publish_every_s: float = 5.0,
     retry_s: float = 5.0,
+    *,
+    username: str | None = None,
+    password: str | None = None,
 ) -> None:
     will = aiomqtt.Will(AVAILABILITY_TOPIC, OFFLINE, qos=1, retain=True)
     while True:
         try:
-            async with aiomqtt.Client(host, port, identifier="bigair", will=will) as client:
+            async with aiomqtt.Client(
+                host, port, identifier="bigair", will=will, username=username, password=password
+            ) as client:
                 logger.info("MQTT connected to {}:{}", host, port)
                 await client.publish(AVAILABILITY_TOPIC, ONLINE, qos=1, retain=True)
                 for topic, payload in discovery_messages():
@@ -99,15 +107,31 @@ async def run_mqtt(
         await asyncio.sleep(retry_s)
 
 
-async def publish_once(host: str, port: int, topic: str, payload: str) -> None:
+async def publish_once(
+    host: str,
+    port: int,
+    topic: str,
+    payload: str,
+    *,
+    username: str | None = None,
+    password: str | None = None,
+) -> None:
     """Connect, publish one message (QoS 1, not retained), disconnect (#94)."""
-    async with aiomqtt.Client(host, port) as client:
+    async with aiomqtt.Client(host, port, username=username, password=password) as client:
         await client.publish(topic, payload, qos=1, retain=False)
 
 
-async def read_retained(host: str, port: int, topic: str, timeout_s: float = 5.0) -> bytes | None:
+async def read_retained(
+    host: str,
+    port: int,
+    topic: str,
+    timeout_s: float = 5.0,
+    *,
+    username: str | None = None,
+    password: str | None = None,
+) -> bytes | None:
     """One retained message from ``topic``, or None if nothing arrives in time."""
-    async with aiomqtt.Client(host, port) as client:
+    async with aiomqtt.Client(host, port, username=username, password=password) as client:
         await client.subscribe(topic)
         try:
             async with asyncio.timeout(timeout_s):

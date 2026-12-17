@@ -141,7 +141,7 @@ of the YAML.
 ## Bring-up
 
 ```bash
-cp esphome/secrets.example.yaml esphome/secrets.yaml   # then edit: van Wi-Fi, Pi address
+cp esphome/secrets.example.yaml esphome/secrets.yaml   # then edit: van Wi-Fi, Pi address, MQTT login
 uvx esphome run esphome/m5dial.yaml --device /dev/cu.usbmodemXXXX
 ```
 
@@ -150,6 +150,12 @@ uvx esphome run esphome/m5dial.yaml --device /dev/cu.usbmodemXXXX
 the Pi's van-LAN IP (192.168.8.155 on 2026-12-13), and give the Pi a **DHCP
 reservation** on the GL.iNet router so it stays put. The Dial joins only `bigair`.
 The Pi isn't on the home network, and the router's NAT hides it from that side.
+
+**Broker login (#19).** The Dial logs in as `dial`. Its password is
+`MQTT_DIAL_PASSWORD` in the Pi's `deploy/.env`; put it in `mqtt_password`. The broker
+lets it read `bigair/#` and send only Athena aboard and trip reset
+(`deploy/mosquitto/acl`). A wrong password shows as `not authorised` in the broker log,
+and the Dial falls back to its offline face.
 
 The first flash is over USB-C. Later ones go over the air:
 `uvx esphome run esphome/m5dial.yaml --device bigair-dial.local`, or the Dial's IP

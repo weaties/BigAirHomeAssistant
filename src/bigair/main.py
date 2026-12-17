@@ -6,9 +6,10 @@ import argparse
 import contextlib
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypedDict
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from datetime import tzinfo
 
     from bigair.byways import ByWayIndex
@@ -287,6 +288,7 @@ def _run(args: argparse.Namespace) -> int:
                     state_payload=lambda: svc.state_payload(datetime.now(UTC)),
                     on_command=on_command,
                     drain_outbox=svc.drain_outbox,
+                    **_mqtt_login(env),
                     extra_states=lambda: [
                         svc.van_state(datetime.now(UTC)),
                         (ELECTRICAL_STATE_TOPIC, electrical.state_payload(time.monotonic())),
@@ -312,6 +314,19 @@ def _run(args: argparse.Namespace) -> int:
     return 0
 
 
+class MqttLogin(TypedDict):
+    username: str | None
+    password: str | None
+
+
+def _mqtt_login(env: Mapping[str, str]) -> MqttLogin:
+    """This service's broker login (#19): MQTT_USERNAME / MQTT_PASSWORD; empty = anonymous."""
+    return {
+        "username": env.get("MQTT_USERNAME") or None,
+        "password": env.get("MQTT_PASSWORD") or None,
+    }
+
+
 def _trip_edges(mqtt_host: str, gpsd: bool = True) -> TripEdges:
     """The real network edges for a trip plan (#71, #75)."""
     import asyncio
@@ -335,7 +350,8 @@ def _trip_edges(mqtt_host: str, gpsd: bool = True) -> TripEdges:
     eia_key = os.environ.get("EIA_API_KEY") or "DEMO_KEY"
 
     def fuel_state() -> LiveFuel | None:
-        payload = asyncio.run(read_retained(mqtt_host, 1883, FUEL_STATE_TOPIC))
+        login = _mqtt_login(os.environ)
+        payload = asyncio.run(read_retained(mqtt_host, 1883, FUEL_STATE_TOPIC, **login))
         return live_fuel_from_state(payload) if payload else None
 
     def position() -> tuple[float, float] | None:
@@ -450,7 +466,8 @@ def _fuel_plan(args: argparse.Namespace) -> int:
         from bigair.ha_discovery import FUEL_STATE_TOPIC
         from bigair.mqtt_io import read_retained
 
-        payload = asyncio.run(read_retained(args.mqtt_host, 1883, FUEL_STATE_TOPIC))
+        login = _mqtt_login(os.environ)
+        payload = asyncio.run(read_retained(args.mqtt_host, 1883, FUEL_STATE_TOPIC, **login))
         if payload is None:
             print(f"no fuel state from {args.mqtt_host}")  # CLI output
             return 2
@@ -536,7 +553,8 @@ def _claude_service(edges: TripEdges | None, rules: TravelRules, cache: Path) ->
 
     def publish(msg: dict[str, Any]) -> None:
         payload = json.dumps(msg)
-        asyncio.run(mqtt_io.publish_once(mqtt_host, 1883, BRIEFING_TOPIC, payload))
+        login = _mqtt_login(os.environ)
+        asyncio.run(mqtt_io.publish_once(mqtt_host, 1883, BRIEFING_TOPIC, payload, **login))
 
     svc.publish = publish
     return svc

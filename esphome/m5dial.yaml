@@ -69,6 +69,8 @@ wifi:
 mqtt:
   broker: !secret mqtt_broker  # the Pi's van-LAN IP: ESPHome's MQTT can't resolve .local
   port: 1883
+  username: !secret mqtt_username  # its own login and topic limits (#19)
+  password: !secret mqtt_password
   discovery: false  # nothing to put in HA; keeps #27's no-clutter rule
   topic_prefix: bigair-dial
   on_connect:

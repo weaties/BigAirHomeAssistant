@@ -102,7 +102,7 @@ waits for the M1 services.
 
 | What | URL | First step |
 |---|---|---|
-| Home Assistant | `http://bigair-ha.local:8123` | Create your account, then **Settings → Devices & services → Add integration → MQTT**, broker `localhost`, port `1883`, no username yet (issue #19). HA uses host networking, so it's `localhost`, not `mosquitto`. |
+| Home Assistant | `http://bigair-ha.local:8123` | Create your account, then **Settings → Devices & services → Add integration → MQTT**, broker `localhost`, port `1883`, username `homeassistant`, password from `grep MQTT_HOMEASSISTANT_PASSWORD deploy/.env` (#19). HA uses host networking, so it's `localhost`, not `mosquitto`. |
 | Grafana | `http://bigair-ha.local:3000` | User `admin`; password from `grep GRAFANA_ADMIN_PASSWORD deploy/.env` on the Pi. Check **BigAir** folder → *Engine history* and *MPG map*. They'll be empty until data flows. |
 | InfluxDB | `http://bigair-ha.local:8086` | User `admin`; password from `grep INFLUX_ADMIN_PASSWORD deploy/.env`. Rarely needed. |
 
@@ -114,6 +114,49 @@ to `http://bigair-ha.local:8123` while on the same Wi-Fi.
 ```bash
 cd ~/BigAirHomeAssistant && git pull && ./deploy/bootstrap.sh
 ```
+
+## MQTT logins (#19)
+
+Every MQTT client logs in with its own user, and the broker's ACL
+(`deploy/mosquitto/acl`) limits it to its own topics, so nothing on the van
+Wi-Fi or the tailnet can post a fake fill-up or switch off Athena aboard
+(docs/decisions.md Decision #67). The bootstrap generates the passwords into
+`deploy/.env` and writes the broker's files to `deploy/volumes/mosquitto/auth/`.
+
+| Login | Client | Gets its password |
+|---|---|---|
+| `bigair` | fuel service | from Compose, automatically |
+| `planner` | trip planner (Pi and the Mac copy) | from Compose; on the Mac, `deploy/mac/setup.sh --copy-keys` |
+| `homeassistant` | Home Assistant | by hand, below |
+| `dial` | M5 Dial | by hand, below (reflash) |
+
+`MQTT_ALLOW_ANONYMOUS` in `deploy/.env` says whether clients without a login
+still connect. A fresh install starts at `false`. An install from before #19
+starts at `true`, so nothing breaks while you move clients over:
+
+1. **Back up, then update:** `sudo ./deploy/backup.sh`, then
+   `git pull && ./deploy/bootstrap.sh`. bigair and the planner reconnect with
+   their logins. The health check lists the clients still connecting
+   without one.
+2. **Home Assistant:** **Settings → Devices & services → MQTT → ⋮ →
+   Reconfigure**: username `homeassistant`, password from
+   `grep MQTT_HOMEASSISTANT_PASSWORD deploy/.env`. Check the Van dashboard
+   still updates.
+3. **M5 Dial:** add `mqtt_username: dial` and `mqtt_password:` (from
+   `grep MQTT_DIAL_PASSWORD deploy/.env`) to `esphome/secrets.yaml`, then flash
+   it over the air (docs/hardware/m5dial.md). Check it shows live values.
+4. **Mac copy (if used):** `deploy/mac/setup.sh --copy-keys`.
+5. **Check:** with the Dial powered on, re-run `./deploy/bootstrap.sh`. The
+   check reads the broker log, so a client that was off never shows up. When it
+   says "No anonymous MQTT clients in the last 24 h", set
+   `MQTT_ALLOW_ANONYMOUS=false` in `deploy/.env` and run it once more. The
+   broker restarts and refuses anonymous clients.
+
+If something goes dark afterwards, the broker log names who it refused:
+`sudo docker compose -f deploy/docker-compose.yml logs mosquitto | grep 'not authorised'`.
+The fuel number keeps counting either way. The state file and the WiCAN
+don't use MQTT, only the displays and fill-up prompts do. Setting
+`MQTT_ALLOW_ANONYMOUS=true` and re-running the bootstrap opens it again.
 
 ## The van Wi-Fi (`bigair`)
 
