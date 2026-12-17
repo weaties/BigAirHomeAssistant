@@ -92,7 +92,7 @@ VERIFIED criteria are in `docs/pid-register.md`.
     rewritten every minute, so it always holds the day's running total;
   - HA sensors "House loads", "Alternator power", "Loads today", "Battery charged/used
     today", "Alternator today", "Solar to battery today".
-- **Engine charge time to 100 % (#152, `charge_time.py`, Decision #58):** Ah below full
+- **Engine charge time to 100 % (#152, `charge_time.py`, Decision #60):** Ah below full
   (BMV consumed Ah) ÷ (learned Orion output − 3 h mean loads). The Orion output is
   learned only in **bulk**, as battery + held loads − solar current, and persisted in
   `energy_state.json` under `charge`. `engine_charge_status` says why the minutes are
