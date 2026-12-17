@@ -87,7 +87,7 @@ install_packages() {
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
       docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   fi
-  if ! id -nG "$USER" | grep -qw docker; then
+  if ! grep -qw docker <<<"$(id -nG "$USER")"; then
     sudo usermod -aG docker "$USER"
     echo "Added $USER to the docker group (takes effect at next login; this script uses sudo)."
   fi
@@ -306,7 +306,7 @@ start_core() {
   "${COMPOSE[@]}" up -d mosquitto homeassistant influxdb
   echo -n "Waiting for InfluxDB"
   for _ in $(seq 1 60); do
-    if curl -sf http://localhost:8086/health | grep -q '"status":"pass"'; then echo " ok"; return; fi
+    if grep -q '"status":"pass"' <<<"$(curl -sf http://localhost:8086/health)"; then echo " ok"; return; fi
     echo -n "."; sleep 2
   done
   die "InfluxDB did not become healthy — check: ${COMPOSE[*]} logs influxdb"
@@ -448,7 +448,7 @@ health() {
 
   echo -n "Home Assistant (first start can take a few minutes)"
   for _ in $(seq 1 90); do
-    if curl -s -o /dev/null -w '%{http_code}' http://localhost:8123 | grep -qE '200|302'; then echo " ok"; break; fi
+    if grep -qE '200|302' <<<"$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8123)"; then echo " ok"; break; fi
     echo -n "."; sleep 2
   done
 
