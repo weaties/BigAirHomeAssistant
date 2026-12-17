@@ -511,3 +511,19 @@ renumbering the list.
     going back below 2.8 erases every token. To roll back, restore the `influx backup`
     from the restic snapshot taken before the upgrade instead of only changing the image
     tag. Take a fresh `sudo ./deploy/backup.sh` before the first start on 2.10.
+67\. **2026-12-17 — Mosquitto logins and topic limits, switched on in two steps** (#19).
+    Each MQTT client has its own login: `bigair`, `planner` (the Pi and the Mac copy),
+    `homeassistant` and `dial`. `deploy/mosquitto/acl` gives each only the topics it
+    uses: bigair owns `bigair/#` and writes HA discovery; HA and the Dial may write only
+    the commands their buttons send; the planner only the briefing. Mosquitto drops a
+    denied publish without telling the client, so `tests/test_mqtt_acl.py` checks the
+    ACL against the topics in the code, the HA packages and the Dial firmware.
+    Bootstrap generates the passwords into `deploy/.env` and writes the broker's files
+    (`allow_anonymous`, the hashed password file, the ACL) to
+    `deploy/volumes/mosquitto/auth/`, which `mosquitto.conf` includes. HA's login is
+    entered in its UI and the Dial's needs a reflash, so they can't follow the `.env`
+    in one step. `MQTT_ALLOW_ANONYMOUS=true` keeps clients without a login working, with
+    full access, until the bootstrap's health check sees none for 24 h. Then it goes
+    to `false`. Existing installs start at true, fresh ones at false. Kept boring: no
+    TLS. The van Wi-Fi is WPA2 and the tailnet is encrypted, so passwords never cross
+    an open network. The WiCAN isn't an MQTT client (Decision #33), so it has no login.

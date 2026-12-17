@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-from bigair.main import main
+from bigair.main import _mqtt_login, main
 
 
 def test_main_returns_zero() -> None:
@@ -91,7 +91,7 @@ def test_fuel_plan_live_wiring(
     monkeypatch.setattr(weather_io, "fetch_forecasts", lambda pts: [{"hourly": {}} for _ in pts])
     monkeypatch.setattr(weather_io, "fetch_alerts", lambda *a: {"features": []})
 
-    async def fake_read(*a: object) -> bytes:
+    async def fake_read(*a: object, **kw: object) -> bytes:
         return json.dumps(
             {
                 "tank_gal": 30.0,
@@ -136,7 +136,7 @@ def test_fuel_plan_refuses_stale_live_state(
 
     from bigair import mqtt_io
 
-    async def fake_read(*a: object) -> bytes:
+    async def fake_read(*a: object, **kw: object) -> bytes:
         return json.dumps({"tank_gal": 30.0, "mpg_rolling": 15.0, "stale": True}).encode()
 
     monkeypatch.setattr(mqtt_io, "read_retained", fake_read)
@@ -187,3 +187,14 @@ def test_planner_without_key_still_serves(monkeypatch: pytest.MonkeyPatch, tmp_p
     finally:
         srv.shutdown()  # type: ignore[attr-defined]
         srv.server_close()  # type: ignore[attr-defined]
+
+
+def test_mqtt_login_from_env() -> None:
+    """#19: each service's own login from its environment; none = anonymous (dev, tests)."""
+    env = {"MQTT_USERNAME": "bigair", "MQTT_PASSWORD": "pw"}
+    assert _mqtt_login(env) == {"username": "bigair", "password": "pw"}
+    assert _mqtt_login({"MQTT_USERNAME": "", "MQTT_PASSWORD": ""}) == {
+        "username": None,
+        "password": None,
+    }
+    assert _mqtt_login({}) == {"username": None, "password": None}

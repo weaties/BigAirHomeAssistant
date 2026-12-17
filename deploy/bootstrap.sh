@@ -10,8 +10,8 @@
 # are never printed.
 #
 # Steps: preflight → packages (Docker, git, jq, chrony) → Docker log limits →
-# secrets → GPS (host gpsd + Bluetooth binding, if GPS_BT_MAC is set) →
-# start broker/HA/InfluxDB → provision InfluxDB (buckets, DBRP, tokens) →
+# secrets → Mosquitto logins → GPS (host gpsd + Bluetooth binding, if GPS_BT_MAC is
+# set) → start broker/HA/InfluxDB → provision InfluxDB (buckets, DBRP, tokens) →
 # start Grafana → health checks.
 set -euo pipefail
 
@@ -136,6 +136,71 @@ secrets() {
   fi
   mkdir -p "$DEPLOY/volumes/grafana"
   sudo chown 472:0 "$DEPLOY/volumes/grafana"  # Grafana's container user
+}
+
+# Mosquitto logins and topic limits (#19, Decision #67). Each client has its own user,
+# a password generated into deploy/.env, and a block in deploy/mosquitto/acl. While
+# MQTT_ALLOW_ANONYMOUS=true, clients without a login keep full access, so they can be
+# moved over one at a time; health() lists the ones still connecting anonymously.
+# An install from before #19 starts at true; a fresh one (.env.example) at false.
+MQTT_USERS=(bigair planner homeassistant dial)
+MQTT_AUTH="$DEPLOY/volumes/mosquitto/auth"
+mqtt_restart=0
+
+mqtt_auth() {
+  log "Mosquitto logins and topic limits (#19)"
+  local user key anon tmp sum f changed=0
+  for user in "${MQTT_USERS[@]}"; do
+    key="MQTT_${user^^}_PASSWORD"
+    if [[ -z "$(env_get "$key")" ]]; then
+      env_set "$key" "$(rand_pass)"
+      echo "Generated $key (not printed)."
+    fi
+  done
+  anon="$(env_get MQTT_ALLOW_ANONYMOUS)"
+  if [[ -z "$anon" ]]; then
+    env_set MQTT_ALLOW_ANONYMOUS true
+    anon=true
+    echo "Set MQTT_ALLOW_ANONYMOUS=true: clients without a login keep working until you set it false."
+  fi
+  [[ $anon == true || $anon == false ]] || die "MQTT_ALLOW_ANONYMOUS must be true or false"
+
+  sudo install -d -m 0700 -o 1883 -g 1883 "$MQTT_AUTH"  # 1883 = the image's mosquitto user
+  tmp="$(mktemp -d)"
+  printf '%s\n' "# Written by deploy/bootstrap.sh (#19). Change MQTT_ALLOW_ANONYMOUS in deploy/.env." \
+    "allow_anonymous $anon" "password_file /mosquitto/auth/passwd" \
+    "acl_file /mosquitto/auth/acl" >"$tmp/auth.conf"
+  {
+    if [[ $anon == true ]]; then
+      printf '%s\n' "# Clients without a login, while MQTT_ALLOW_ANONYMOUS=true" "topic readwrite #" ""
+    fi
+    cat "$DEPLOY/mosquitto/acl"
+  } >"$tmp/acl"
+  for f in auth.conf acl; do
+    if ! sudo cmp -s "$tmp/$f" "$MQTT_AUTH/$f"; then
+      sudo install -m 0600 -o 1883 -g 1883 "$tmp/$f" "$MQTT_AUTH/$f"
+      changed=1
+    fi
+  done
+
+  # Hash only when a password changed: the hashes are salted, so a rehash always differs.
+  for user in "${MQTT_USERS[@]}"; do
+    printf '%s:%s\n' "$user" "$(env_get "MQTT_${user^^}_PASSWORD")"
+  done >"$tmp/passwd"
+  chmod 0600 "$tmp/passwd"  # mosquitto_passwd warns about a world-readable file
+  sum="$(sha256sum "$tmp/passwd" | cut -d' ' -f1)"
+  if [[ "$(sudo cat "$MQTT_AUTH/passwd.sha256" 2>/dev/null || true)" != "$sum" ]]; then
+    "${COMPOSE[@]}" run --rm --no-deps -T -v "$tmp:/new" --entrypoint mosquitto_passwd \
+      mosquitto -U /new/passwd >/dev/null
+    sudo install -m 0600 -o 1883 -g 1883 "$tmp/passwd" "$MQTT_AUTH/passwd"
+    echo "$sum" >"$tmp/passwd.sha256"
+    sudo install -m 0600 -o 1883 -g 1883 "$tmp/passwd.sha256" "$MQTT_AUTH/passwd.sha256"
+    echo "Password file written for: ${MQTT_USERS[*]}"
+    changed=1
+  fi
+  rm -rf "$tmp"
+  if [[ $changed == 1 ]]; then mqtt_restart=1; else echo "Logins and ACL unchanged."; fi
+  echo "Anonymous clients allowed: $anon"
 }
 
 gps_host() {
@@ -304,6 +369,10 @@ tailscale_preview() {
 start_core() {
   log "Starting Mosquitto, Home Assistant, InfluxDB"
   "${COMPOSE[@]}" up -d mosquitto homeassistant influxdb
+  if [[ $mqtt_restart == 1 ]]; then
+    "${COMPOSE[@]}" restart mosquitto >/dev/null
+    echo "Mosquitto restarted to load the new logins/ACL (clients reconnect on their own)."
+  fi
   echo -n "Waiting for InfluxDB"
   for _ in $(seq 1 60); do
     if grep -q '"status":"pass"' <<<"$(curl -sf http://localhost:8086/health)"; then echo " ok"; return; fi
@@ -381,6 +450,10 @@ start_bigair() {
   log "Fuel service (#53)"
   mkdir -p "$REPO/data/bigair"
   "${COMPOSE[@]}" up -d --build bigair
+  # The planner isn't started here (docs/claude.md), but if it runs it needs its login (#19).
+  if [[ -n "$("${COMPOSE[@]}" ps -q planner 2>/dev/null)" ]]; then
+    "${COMPOSE[@]}" up -d planner
+  fi
   sleep 5
   if [[ "$(docker inspect -f '{{.State.Running}}' bigair-bigair-1 2>/dev/null)" != "true" ]]; then
     die "fuel service is not running — check: ${COMPOSE[*]} logs bigair"
@@ -418,11 +491,25 @@ health() {
     fi
   fi
 
-  # shellcheck disable=SC2016  # $SYS is a literal MQTT topic, not a variable
-  if "${COMPOSE[@]}" exec -T mosquitto mosquitto_sub -t '$SYS/broker/version' -C 1 -W 5 >/dev/null; then
-    echo "Mosquitto: OK"
+  # bigair's own login reads its retained status: proves the password file and ACL load.
+  if "${COMPOSE[@]}" exec -T mosquitto mosquitto_sub -u bigair -P "$(env_get MQTT_BIGAIR_PASSWORD)" \
+      -t bigair/status -C 1 -W 5 >/dev/null; then
+    echo "Mosquitto: OK (bigair login)"
   else
-    warn "Mosquitto did not answer"; ok=0
+    warn "Mosquitto did not answer bigair's login"; ok=0
+  fi
+  if [[ "$(env_get MQTT_ALLOW_ANONYMOUS)" == "true" ]]; then
+    # Mosquitto logs u'name' for a client that logged in; the rest are anonymous.
+    local anon
+    anon="$("${COMPOSE[@]}" logs --no-log-prefix --since 24h mosquitto 2>/dev/null \
+      | grep 'New client connected' | grep -v "u'" \
+      | sed -E 's/.*from (.+):[0-9]+ as ([^ ]+).*/\1 (\2)/' | sort -u || true)"
+    if [[ -n "$anon" ]]; then
+      warn "MQTT clients without a login in the last 24 h (move them over, docs/hardware/pi-setup.md):"
+      printf '  %s\n' "$anon" >&2
+    else
+      echo "No anonymous MQTT clients in the last 24 h: set MQTT_ALLOW_ANONYMOUS=false and re-run."
+    fi
   fi
 
   if [[ -n "$(env_get GPS_BT_MAC)" ]]; then
@@ -467,6 +554,7 @@ preflight
 install_packages
 docker_log_limits
 secrets
+mqtt_auth
 gps_host
 clock_host
 tailscale_host

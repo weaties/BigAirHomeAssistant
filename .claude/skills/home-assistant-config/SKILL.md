@@ -66,6 +66,11 @@ Built in `src/bigair/ha_discovery.py`:
   state topic, so they show **unavailable while stale**, not a confident old
   number.
 - **Unknowns:** a null value renders as "None", which HA treats as unknown.
+- **Broker ACL (#19, Decision #67):** HA logs in as `homeassistant` and may
+  write only `homeassistant/#` and the four commands in
+  `deploy/mosquitto/acl`. A new HA button, switch or `mqtt.publish` topic
+  needs a line there too, or Mosquitto drops it silently.
+  `tests/test_mqtt_acl.py` fails until it has one.
 
 WiCAN raw values: until the WiCAN AutoPID's own HA discovery is verified,
 HA doesn't need them. bigair consumes the raw topics and publishes clean,
