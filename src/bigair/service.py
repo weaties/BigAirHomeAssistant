@@ -151,6 +151,13 @@ class FuelService:
             self._points.append(fill_up_point(_skipped_fill(skipped), None))
         return candidate
 
+    def handle_heater_fuel(self, gal: float, ts: datetime) -> None:
+        """Heater fuel from heater.py (#137): lowers the tank like engine fuel."""
+        if self.model is None or gal <= 0:
+            return
+        self.model.add_heater_fuel(gal, ts)
+        self.saver.save(self.model.snapshot(), ts)
+
     def handle_fix(self, fix: GpsFix) -> Point | None:
         """Every GPS fix; returns a track point when one is due (#14)."""
         self.last_fix = fix

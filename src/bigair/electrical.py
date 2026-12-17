@@ -116,6 +116,15 @@ class ElectricalTracker:
                         fields={**fields_, "estimated": f.estimated},
                     )
                 )
+            h = self.meter.heater  # #137: interim estimate from the load current
+            points.append(
+                Point(
+                    "heater",
+                    s.ts,
+                    tags={"method": "bmv_estimate"},
+                    fields={"running": h.running, "fuel_gph": round(h.fuel_gph, 4)},
+                )
+            )
             due = self._energy_written is None or s.mono_s - self._energy_written >= ENERGY_EVERY_S
             if due and self.meter.today.day:
                 self._energy_written = s.mono_s
