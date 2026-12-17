@@ -13,10 +13,14 @@ OBD doesn't include it, so `tank_gal` must subtract `heater_used_gal`
 
 | Item | Status | How |
 |---|---|---|
-| Variant (e.g. Air Top 2000 STC, Evo 40) and part number | UNVERIFIED | Photo of the heater's label → `docs/pid-register.md` Devices |
-| Burn rate per power level | UNVERIFIED | That variant's datasheet only. Never another variant's numbers. |
-| Fuel pump volume per stroke | UNVERIFIED | Datasheet, or a bench measurement (pump N strokes into a graduated cylinder) |
-| W-Bus messages for status, power and pump frequency | UNVERIFIED | Community W-Bus docs and ESPHome projects as leads; confirm on this heater |
+| Variant | **VERIFIED: Air Top 2000 STC D, 12 V** (label + manual, 2026-12-16) | `docs/pid-register.md` Devices |
+| Burn rate | **VERIFIED range: 0.12–0.24 L/h (0.032–0.063 gal/h)** over 0.9–2.0 kW; endpoints only, no per-level table | Installation manual §16, STC D column |
+| Electrical draw | **VERIFIED range: 14–29 W** over the same control range, plus the glow plug at start | Manual §16 |
+| Fuel pump volume per stroke (DP42) | UNVERIFIED: not in the installation manual | DP42 datasheet, a bench measurement (pump N strokes into a graduated cylinder), or pump Hz measured at a known steady power level |
+| W-Bus messages for status, power and pump frequency | UNVERIFIED (X9 is the W-Bus diagnosis plug) | Community W-Bus docs and ESPHome projects as leads; confirm on this heater |
+
+The house battery is an SOK 12 V 206 Ah LiFePO4 (Dan's vault notes). The heater stops
+below 10.5 V.
 
 ## Measurement options (preferred first)
 
