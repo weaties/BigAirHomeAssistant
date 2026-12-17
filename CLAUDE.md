@@ -66,7 +66,7 @@ it is referenced, so the rule stands without the skill.
  │      │   publishes derived sensors (tank_gal, range_mi, mpg) to MQTT w/ HA discovery        │
  │      │   display server: renders the dash gauge frame ──── HTTP :8090 ───────┐              │
  │      ▼                                                                       │              │
- │   InfluxDB 2.7 ◄── bigair is the only writer ──► Grafana (dashboards, Geomap)│              │
+ │   InfluxDB 2.10 ◄─ bigair is the only writer ──► Grafana (dashboards, Geomap)│              │
  └──────────────────────────────────────────────────────────────────────────────┼──────────────┘
                                                                                 ▼
                                    Dash display: LilyGo T5 ePaper S3 PRO (eink-screen firmware)
@@ -111,7 +111,7 @@ Principles:
 | Dependencies | `uv` (`uv add` / `uv sync`; never `uv pip install`) |
 | Language | Python 3.12+ (modern syntax) |
 | MQTT | Mosquitto; `aiomqtt` client (added in M1) |
-| Storage | InfluxDB 2.7, queried with **InfluxQL** via DBRP mapping (no Flux) |
+| Storage | InfluxDB 2.10, queried with **InfluxQL** via DBRP mapping (no Flux) |
 | Dashboards | Grafana, provisioned from `grafana/provisioning/` |
 | Home automation | Home Assistant Container, YAML packages in `homeassistant/packages/` |
 | Embedded | ESPHome for the M5 Dial (`esphome/m5dial.yaml`, #144) and future sensor nodes (heater, loads); the dash display runs the eink-screen firmware (`~/src/eink-screen`, PlatformIO + epdiy) |
