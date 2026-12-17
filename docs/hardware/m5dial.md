@@ -165,8 +165,8 @@ VERIFIED here and in the YAML:
   the docs' pins. 2026-12-13.
 - [x] Button press returns to Fuel (`button_pin` G42). 2026-12-13.
 - [x] Live numbers match `bigair/fuel/state` (20.15 gal, 320 mi, 295–334 band, 15.87 / 14.37 mpg). 2026-12-13, on the bench on van Wi-Fi.
-- [ ] Stop bigair (`docker compose stop bigair`): OFFLINE at once (LWT), numbers `--`.
-- [ ] Block bigair without the LWT (e.g. `docker pause`): `--` + STALE within 15 s.
+- [x] Stop bigair (`docker compose stop bigair`): OFFLINE at once (LWT), numbers `--`. Freshness confirmed by Dan, 2026-12-16.
+- [x] Block bigair without the LWT (e.g. `docker pause`): `--` + STALE within 15 s. Freshness confirmed by Dan, 2026-12-16.
 - [ ] Reboot the Dial while bigair is down: it never shows a number.
 - [ ] After sunset the backlight dims, and the knob brightens it for 30 s.
 - [ ] Power wired, draw measured.
@@ -186,6 +186,7 @@ VERIFIED here and in the YAML:
 
 - [x] Ring green while armed, gone when off, on every page; the hold hints moved up
   clear of it. 2026-12-14.
-- [ ] Engine-off prompt: park with Athena aboard off. One chirp and the prompt appear;
+- [x] Engine-off prompt: park with Athena aboard off. One chirp and the prompt appear;
   a hold arms it (the ring turns green); on another stop, a short press dismisses it.
+  Works in the van (Dan, 2026-12-16).
 
