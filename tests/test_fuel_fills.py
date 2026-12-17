@@ -227,3 +227,36 @@ def test_full_fill_with_no_miles_since_the_last_full_gives_no_mpg() -> None:
     m = _model()
     m.apply_fill(_fill(10, 3.0))
     assert m.mpg_since_full is None
+
+
+def test_heater_fuel_lowers_the_tank_and_survives_a_snapshot() -> None:
+    """#137: 47 − 10 mi at 20 mpg (0.5 gal) − 0.25 gal heater = 46.25 gal."""
+    m = _model()
+    end = _drive(m, 0, 10, 20)
+    _park(m, end + 60)
+    m.add_heater_fuel(0.25, T0 + timedelta(seconds=end + 3600))
+    assert m.state.heater_used_gal == pytest.approx(0.25)
+    assert m.tank_gal == pytest.approx(46.25, abs=0.01)
+    again = FuelModel.from_snapshot(m.config, m.snapshot())
+    assert again.tank_gal == pytest.approx(46.25, abs=0.01)
+
+
+def test_heater_fuel_before_a_late_confirmed_fill_counts_against_the_old_tank() -> None:
+    """Heater burns 0.3 gal parked, the pump fills at +2 h, more heater after, and Dan
+    confirms at +3 h: only the heater fuel after the fill counts against the new tank."""
+    m = _model()
+    _park(m, 0)
+    m.add_heater_fuel(0.3, T0 + timedelta(hours=1))
+    m.add_heater_fuel(0.1, T0 + timedelta(hours=2.5))
+    m.apply_fill(_fill(2 * 3600, 30.0))
+    assert m.tank_gal == pytest.approx(47.0 - 0.1, abs=0.01)
+    assert m.last_fill is not None
+    assert m.last_fill.tank_before_gal == pytest.approx(47.0 - 0.3, abs=0.01)
+
+
+def test_heater_fuel_never_moves_the_state_time_backwards() -> None:
+    m = _model()
+    _park(m, 3600)
+    m.add_heater_fuel(0.1, T0)  # a pre-sync clock behind the last sample
+    assert m.state.ts == T0 + timedelta(seconds=3600)
+    assert m.state.heater_used_gal == pytest.approx(0.1)

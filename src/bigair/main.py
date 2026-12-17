@@ -217,6 +217,7 @@ def _run(args: argparse.Namespace) -> int:
             for point in electrical.update(sample):
                 if writer is not None:
                     writer.add(point)
+            svc.handle_heater_fuel(meter.heater.drain_gal(), sample.ts)  # #137
 
     async def energy_saver() -> None:
         while True:

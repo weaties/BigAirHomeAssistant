@@ -24,6 +24,7 @@ from datetime import UTC, date, datetime, time, tzinfo
 from typing import TYPE_CHECKING, Any
 
 from bigair.charge_time import EngineCharge
+from bigair.heater import HeaterEstimator
 from bigair.influx_io import Point
 
 if TYPE_CHECKING:
@@ -77,6 +78,7 @@ class EnergyMeter:
             self.today = DayTotals(**saved["today"])
         charge = saved.get("charge") if saved else None
         self.charge = EngineCharge(charge if isinstance(charge, dict) else None)  # #152
+        self.heater = HeaterEstimator()  # #137: interim heater fuel from the load current
 
     def update(self, s: VictronSample) -> None:
         if s.device == "mppt":
@@ -103,6 +105,11 @@ class EnergyMeter:
             None if mppt is None else mppt.current_a,
             None if dcdc is None else dcdc.state,
         )
+        charging = flows.estimated  # the Orion is charging: loads are held, not measured
+        loads_a = None
+        if not charging and flows.loads_w is not None and s.voltage_v:
+            loads_a = flows.loads_w / s.voltage_v
+        self.heater.update(s.mono_s, loads_a, charging)
 
     def _fresh(self, other: VictronSample | None, now_mono: float) -> VictronSample | None:
         return other if other is not None and now_mono - other.mono_s <= FRESH_S else None

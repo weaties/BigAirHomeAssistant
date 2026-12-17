@@ -252,6 +252,19 @@ class FuelModel:
         while self._instant and self._instant[0][0] <= cutoff:
             self._instant.popleft()
 
+    def add_heater_fuel(self, gal: float, ts: datetime) -> FuelState:
+        """Heater fuel burned up to `ts` (heater.py, #137): lowers the tank.
+
+        Checkpointed like engine fuel, so a fill confirmed late is applied against the
+        counters at its own time. The state time only moves forward.
+        """
+        if gal <= 0:
+            return self.state
+        s = self.state
+        self.state = replace(s, ts=max(s.ts, ts), heater_used_gal=s.heater_used_gal + gal)
+        self._checkpoint()
+        return self.state
+
     def _gap_mpg(self) -> float:
         """mpg used to estimate fuel across a data gap."""
         return self.mpg_rolling

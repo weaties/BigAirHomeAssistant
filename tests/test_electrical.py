@@ -154,8 +154,13 @@ def test_with_a_meter_bmv_points_bring_house_flows_and_daily_energy() -> None:
     t.update(_mppt(0))
     t.update(_dcdc(0))
     points = t.update(_bmv(0))
-    kinds = [(p.measurement, p.tags.get("device")) for p in points]
-    assert kinds == [("electrical", "bmv"), ("electrical", "house"), ("energy", None)]
+    kinds = [(p.measurement, p.tags.get("device", p.tags.get("method"))) for p in points]
+    assert kinds == [
+        ("electrical", "bmv"),
+        ("electrical", "house"),
+        ("heater", "bmv_estimate"),
+        ("energy", None),
+    ]
     house = points[1].fields
     # solar 13.28 V × 0.5 A = 6.64 W, net −48.608 W → loads 55.2 W; Orion off → 0 W
     assert house == {"loads_w": 55.2, "alternator_w": 0.0, "estimated": False}

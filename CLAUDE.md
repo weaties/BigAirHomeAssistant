@@ -211,7 +211,7 @@ tag with trip IDs, prices, coordinates or free text.
 | `vehicle` | raw | `source` | `speed_mph`, `odometer_mi`, `battery_v`, `ambient_temp_c` |
 | `driver` | raw | `source` (wican, can) | `throttle_pct`, `cruise_active`, `cruise_set_mph`, `brake_active` |
 | `fuel` | raw | `method` (fuel_rate, maf_faer, maf_fixed) | `tank_gal`, `engine_used_gal`, `heater_used_gal`, `range_mi`, `range_low_mi`, `range_high_mi` (band, #142), `mpg_rolling`, `mpg_instant_30s`, `fuel_rate_gph`, `stale`, `calibrating` |
-| `heater` | raw | `method` (wbus_pulses, runtime_datasheet, current) | `running`, `power_level`, `pump_hz`, `fuel_gph`, `used_gal` |
+| `heater` | raw | `method` (wbus_pulses, runtime_datasheet, current, bmv_estimate) | `running`, `power_level`, `pump_hz`, `fuel_gph`, `used_gal`; `bmv_estimate` (#137, interim): `running`, `fuel_gph` with each battery-monitor point |
 | `electrical` | raw | `device` (bmv, mppt, dcdc, house) | `voltage_v`, `current_a`, `power_w`, `soc_pct`, `consumed_ah`, `time_to_go_s`, `alarm`, `aux_voltage_v`, `midpoint_voltage_v`, `temperature_c` (bmv); `pv_power_w`, `yield_today_wh`, `load_current_a` (mppt); `input_voltage_v`, `off_reason` (dcdc); `state`, `charger_error` (mppt, dcdc); `loads_w`, `alternator_w`, `estimated` (house: bigair's derived flows, #113); `engine_charge_s`, `orion_output_a`, `expected_loads_w` (house: engine time to 100 %, #152) |
 | `climate` | raw | `location` (kennel, bed; cabin before 2026-12-12) | `temperature_c`, `humidity_pct`, `battery_pct`: one point per new BTHome reading, about once a minute at most per sensor (#126, #133) |
 | `load` | raw | `circuit` (fan, webasto, lights, internet, inverter, pi) | `current_a`, `voltage_v`, `power_w` |
