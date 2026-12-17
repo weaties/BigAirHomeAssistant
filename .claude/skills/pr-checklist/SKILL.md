@@ -56,6 +56,6 @@ file defaults to Standard; flag it so the table can be updated.
 | New measurement/field/tag | CLAUDE.md → Data model, `/influx-schema` |
 | New module | CLAUDE.md → Project structure; Risk tiers if it's logic |
 | New command | CLAUDE.md → Common commands |
-| New decision or convention deviation | CLAUDE.md → Decisions (dated) |
+| New decision or convention deviation | `docs/decisions.md` (dated, numbered) |
 | Signal status change | `docs/pid-register.md` + scan write-up |
 | New env var | `deploy/.env.example` |

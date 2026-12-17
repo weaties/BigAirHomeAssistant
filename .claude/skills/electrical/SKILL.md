@@ -53,7 +53,7 @@ VERIFIED criteria are in `docs/pid-register.md`.
 
 - One INA228 plus one shunt per circuit: fan, Webasto, lights, internet
   gear, inverter, and the Pi itself (`pi`). The Pi is always on from the house
-  battery (CLAUDE.md Decision #21), so its draw counts in the daily budget. I²C addresses 0x40–0x4F allow up to 16 per bus.
+  battery (docs/decisions.md Decision #21), so its draw counts in the daily budget. I²C addresses 0x40–0x4F allow up to 16 per bus.
 - **Shunt sizing:** pick the shunt so the circuit's max current gives close
   to (not over) the INA228's full-scale shunt voltage range. The inverter
   needs a high-current shunt, possibly its own Victron SmartShunt instead.
