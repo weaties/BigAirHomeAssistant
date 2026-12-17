@@ -18,7 +18,7 @@ renumbering the list.
 2\. **2026-11-16 — Docker Compose on Pi OS, not HA OS** (Dan's choice).
    Custom Python services, Grafana provisioning from git and a reproducible
    stack matter more than the add-on store.
-3\. **2026-11-16 — InfluxDB 2.7 with InfluxQL.** HelmLog's choice is 2.x; HA
+3\. **2026-11-16 — InfluxDB 2.x with InfluxQL** (2.10 since #66). HelmLog's choice is 2.x; HA
    and Grafana support it. Queries use InfluxQL through a DBRP mapping
    because Flux is in maintenance mode — keeps a later move to InfluxDB 3
    cheap.
@@ -503,3 +503,11 @@ renumbering the list.
     at the pump time) and to `heater,method=bmv_estimate`. Misses: a heater started while
     driving or running when bigair starts is found at its next glow restart. Revisit the
     rate if more intervals keep landing near 1.4×, and drop it when #160 counts pump strokes.
+66\. **2026-12-17 — InfluxDB 2.10, still InfluxQL** (supersedes the version in #3). The
+    Compose image moved from 2.7.11 to 2.10.3 (Dependabot #156). The release notes list
+    no change to what we use: DBRP mappings, the v1 `/query` endpoint or
+    `influx auth create` (unchecked on the Pi until the first deploy). 2.9 hashes API
+    tokens on first start, which is one-way: the tokens saved in `.env` keep working, but
+    going back below 2.8 erases every token. To roll back, restore the `influx backup`
+    from the restic snapshot taken before the upgrade instead of only changing the image
+    tag. Take a fresh `sudo ./deploy/backup.sh` before the first start on 2.10.

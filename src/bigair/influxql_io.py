@@ -1,6 +1,6 @@
 """Edge: read-only InfluxQL over HTTP for "ask the van" (#94).
 
-Uses InfluxDB 2.7's v1-compatible ``/query`` endpoint (DBRP mappings van_raw and
+Uses InfluxDB 2.x's v1-compatible ``/query`` endpoint (DBRP mappings van_raw and
 van_history) with the **read-only** Grafana token, so even a query that got past
 ``telemetry.validate_influxql`` couldn't write. The token is never logged.
 """

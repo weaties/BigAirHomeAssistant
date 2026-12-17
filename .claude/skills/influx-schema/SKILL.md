@@ -1,6 +1,6 @@
 ---
 name: influx-schema
-description: InfluxDB 2.7 schema conventions for BigAir — buckets and retention, measurement/tag/field naming with unit suffixes, the single-writer rule, InfluxQL via DBRP mapping, downsampling, idempotent writes, and the checklist for adding a new signal. TRIGGER when adding or renaming a measurement, field or tag, touching src/bigair/influx_io.py, retention or downsampling tasks, or writing InfluxQL for a dashboard. DO NOT trigger for Grafana layout work that doesn't change queries (use /grafana-dashboards).
+description: InfluxDB 2.x schema conventions for BigAir — buckets and retention, measurement/tag/field naming with unit suffixes, the single-writer rule, InfluxQL via DBRP mapping, downsampling, idempotent writes, and the checklist for adding a new signal. TRIGGER when adding or renaming a measurement, field or tag, touching src/bigair/influx_io.py, retention or downsampling tasks, or writing InfluxQL for a dashboard. DO NOT trigger for Grafana layout work that doesn't change queries (use /grafana-dashboards).
 ---
 
 # InfluxDB schema

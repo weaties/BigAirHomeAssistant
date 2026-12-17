@@ -1,4 +1,4 @@
-# InfluxQL datasources over InfluxDB 2.7 DBRP mappings (see /influx-schema).
+# InfluxQL datasources over InfluxDB 2.x DBRP mappings (see /influx-schema).
 apiVersion: 1
 datasources:
   - name: InfluxDB van_raw
