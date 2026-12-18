@@ -13,6 +13,37 @@ supply the Pi runs, but it limits USB to 600 mA and has less headroom. Our
 first boot on a 3 A supply dropped to standby (solid red LED) once.
 `vcgencmd get_throttled` should read `0x0`.
 
+A 5 A supply that doesn't speak USB-PD (the van's dedicated 5 V / 5 A
+supply, fitted 2026-12-17) still looks like a 3 A one to the Pi. Tell the
+bootloader, then reboot:
+
+```bash
+sudo rpi-eeprom-config > /tmp/boot.conf
+echo PSU_MAX_CURRENT=5000 >> /tmp/boot.conf
+sudo rpi-eeprom-config --apply /tmp/boot.conf && sudo reboot
+# after the reboot: max_current 5000, usb_max_current_enable 1
+od -An -tu4 --endian=big /proc/device-tree/chosen/power/max_current
+od -An -tu4 --endian=big /proc/device-tree/chosen/power/usb_max_current_enable
+```
+
+Only do this when the supply really delivers 5 A. With it set, the Pi lets
+USB devices draw 1.6 A and trusts the supply for the rest.
+
+**RTC battery** (fitted 2026-12-17): the official Pi RTC battery, a
+rechargeable Li-Mn cell, on the J5 connector. It keeps the Pi 5's clock
+through a power cut, so the clock is right from the first second of boot.
+fake-hwclock and the forward-only restore (Decision #53) stay as the
+fallback. The battery is trickle-charged by this line in
+`/boot/firmware/config.txt`, which the bootstrap does not write:
+
+```
+dtparam=rtc_bbat_vchg=3000000
+```
+
+Only use that line with a rechargeable cell. Never trickle-charge a CR2032.
+Check with `vcgencmd pmic_read_adc BATT_V` (about 3.0 V) and
+`dmesg | grep rtc` ("setting system clock to" the right UTC time).
+
 ## 1. Flash the SD card (on the Mac)
 
 1. Open **Raspberry Pi Imager**.
