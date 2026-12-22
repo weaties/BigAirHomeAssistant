@@ -15,7 +15,7 @@ services:
       - ./volumes/mosquitto/auth:/mosquitto/auth:ro  # logins + ACL, from bootstrap (#19)
 
   homeassistant:
-    image: ghcr.io/home-assistant/home-assistant:2026.12.2
+    image: ghcr.io/home-assistant/home-assistant:2026.12.3
     restart: unless-stopped
     network_mode: host  # mDNS, Bluetooth (Victron BLE), Companion app discovery
     privileged: true  # Bluetooth adapter access
